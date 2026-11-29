@@ -17,7 +17,9 @@
 > - Alerte ⚠️ quand un ticket n'a rien reçu depuis plus de 2 h, ou n'a pas de branche 30 min après l'attribution ; 🔴 pour un ticket P1.
 
 
-**Dernière mise à jour** : 2026-11-27 17:26:16 UTC (po-scrum-master)
+**Dernière mise à jour** : 2026-11-29 16:53:03 UTC (po-scrum-master)
+
+> 🚀 **16:53 UTC (2026-11-29)** : **WFS-615** (P1, E4, agrandissement net de la scène en bicubique) au lead dev en renfort (01UY1Vv1NH) après « Toujours KO / qualité zéro » de l'utilisateur ; branche partie de `feature/waforspeed-614`, pas de PR ni de fusion avant la levée du blocage.
 
 > 🚀 **17:26 UTC (2026-11-27)** : **WFS-614** (P1, E4, banc du téléphone : couleur unie par famille et fréquence de l'écran) au lead dev en renfort (01UY1Vv1NH), ordre de l'utilisateur (« essaie d'améliorer plus », tout dans cette session) ; branche partie de `feature/waforspeed-613`, pas de fusion avant la levée du blocage.
 > 🚀 **14:23 UTC (2026-11-27)** : ordre de l'utilisateur (« tout faire dans cette session ») : la suite de WFS-611, **WFS-612** (glow sur image réduite) puis **WFS-613** (lumières de nuit), va à la même session du lead dev (01UY1Vv1NH).
@@ -119,7 +121,7 @@
 
 | Agent (session) | Ticket en cours | Ce qu'il fait | Branche, dernier envoi (UTC) | État |
 |---|---|---|---|---|
-| Claude, lead dev (01UY1Vv1NH) (session_01UY1Vv1NH1rKiiKnxJVinu2) | WFS-614 | Lead dev en renfort (ordre de l'utilisateur, tout dans cette session) : WFS-611, 612, 613 ⛔ bloqués par l'utilisateur (APK d'essai en test) ; WFS-614 : banc du téléphone, couleur unie par famille et fréquence réelle de l'écran | `feature/waforspeed-614` (partie de `feature/waforspeed-613`), 2026-11-27 17:26 | 🔧 En cours (WFS-614) ; 611 à 613 ⛔ |
+| Claude, lead dev (01UY1Vv1NH) (session_01UY1Vv1NH1rKiiKnxJVinu2) | WFS-615 | Lead dev en renfort (ordre de l'utilisateur, tout dans cette session) : WFS-611, 612, 613 ⛔ bloqués par l'utilisateur (APK d'essai en test) ; WFS-614 🔧 (pas de fusion) ; WFS-615 : agrandissement net de la scène (bicubique Catmull-Rom) | `feature/waforspeed-615` (partie de `feature/waforspeed-614`), 2026-11-29 16:53 | 🔧 En cours (WFS-615) ; 614 🔧 sans fusion ; 611 à 613 ⛔ |
 | Claude, lead dev (01UY1Vv3au) (session_01UY1Vv3aubodvdU7e7M2as8) | WFS-610 | Lead dev en renfort (ordre de l'utilisateur) : prototype Godot 4 de comparaison (voiture, Ville, trafic, caméra, APK séparé) ; WFS-602 et 604 fusionnés, 609 sur sa branche | `godot` (pas encore poussée) | 🔧 En cours (WFS-610) |
 | Claude, agent dev3d (01UY1Vv49f) (session_01UY1Vv49fLTvKRexaJUt2wy) |  | — | `feature/waforspeed-594` (fusionnée) | ⏹️ session terminée (WFS-594 fusionné, #444) |
 | Claude, agent dev3d (01UY1Vv1zn) (session_01UY1Vv1znETyWL8wzqa2tEb) | — | — | `feature/waforspeed-597` (fusionnée, #439, 528ed3b6) | ⏹️ session terminée (WFS-597 fusionné) |
