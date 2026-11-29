@@ -134,6 +134,30 @@ vec4 passeBloom(int mode) {
     return vec4(s, 1.0);
 }
 
+// WFS-615 : agrandissement net de la scène quand elle est dessinée plus petite que l'écran (Basse : 45 % du S21 FE, 1080 × 486
+// pour un écran de 2400 × 1080). Avant : une lecture bilinéaire, image floue. Maintenant : filtre bicubique de Catmull-Rom
+// (interpolant : passe par la valeur de chaque texel, garde les arêtes), calculé avec 9 lectures bilinéaires au lieu de 16
+// (poids séparables regroupés deux à deux, méthode publique de Sigg et Hadwiger, GPU Gems 2, chap. 20). Ses lobes négatifs
+// font des anneaux sombres ou clairs autour d'un point très lumineux (lampadaire, phare) : le résultat est borné par le plus petit
+// et le plus grand des 4 texels qui entourent le point (même règle que les filtres temporels), aucun anneau possible.
+vec3 sceneNette(vec2 uv) {
+    vec2 taille = vec2(textureSize(hdr, 0)), px = 1.0 / taille;
+    vec2 pos = uv * taille, centre = floor(pos - 0.5) + 0.5, f = pos - centre;
+    // poids de Catmull-Rom des 4 texels de chaque axe (somme = 1)
+    vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+    vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
+    vec2 w12 = w1 + w2, o12 = w2 / w12;   // texels 1 et 2 lus ensemble par une lecture bilinéaire placée entre eux
+    vec2 t0 = (centre - 1.0) * px, t3 = (centre + 2.0) * px, t12 = (centre + o12) * px;
+    vec3 c = (texture(hdr, vec2(t0.x, t0.y)).rgb * w0.x + texture(hdr, vec2(t12.x, t0.y)).rgb * w12.x + texture(hdr, vec2(t3.x, t0.y)).rgb * w3.x) * w0.y
+           + (texture(hdr, vec2(t0.x, t12.y)).rgb * w0.x + texture(hdr, vec2(t12.x, t12.y)).rgb * w12.x + texture(hdr, vec2(t3.x, t12.y)).rgb * w3.x) * w12.y
+           + (texture(hdr, vec2(t0.x, t3.y)).rgb * w0.x + texture(hdr, vec2(t12.x, t3.y)).rgb * w12.x + texture(hdr, vec2(t3.x, t3.y)).rgb * w3.x) * w3.y;
+    // bornes : les 4 texels autour du point (bords de la cible recopiés)
+    ivec2 i0 = clamp(ivec2(centre - 0.5), ivec2(0), ivec2(taille) - 1), i1 = min(i0 + 1, ivec2(taille) - 1);
+    vec3 a = texelFetch(hdr, i0, 0).rgb, b = texelFetch(hdr, ivec2(i1.x, i0.y), 0).rgb;
+    vec3 d = texelFetch(hdr, ivec2(i0.x, i1.y), 0).rgb, e = texelFetch(hdr, i1, 0).rgb;
+    return clamp(c, min(min(a, b), min(d, e)), max(max(a, b), max(d, e)));
+}
+
 void main() {
     int mode = int(pc.bloom.x + 0.5);
     if (mode >= 5) { outColor = passeHalo(mode); return; }   // WFS-612
@@ -141,7 +165,11 @@ void main() {
     vec2 uvS = vUv * (pc.bloom.w > 0.0 ? pc.bloom.w : 1.0);   // WFS-246 (RG-07) : part de la cible de scène dessinée
     // WFS-548 (RG-02) : params.z < 0 : écran arrêté, la scène est remplacée par la chaîne du bloom calculée sans seuil (somme des
     // 5 niveaux flous, déjà exposée) : fond flouté ; −params.z = 1 / somme des poids des niveaux (même clarté que la scène)
-    vec3 scene = pc.params.z < 0.0 ? texture(bloomTex, vUv).rgb * (-pc.params.z) / max(pc.params.x, 1e-6) : texture(hdr, uvS).rgb;
+    // WFS-615 : scène plus petite que l'écran (moins de 0,98 texel par pixel de l'écran) : agrandissement net ; à 100 % : lecture
+    // directe, image identique à avant (la taille d'un pixel en texels est la même sur tout l'écran : branche uniforme)
+    const vec2 texParPixel = fwidth(uvS * vec2(textureSize(hdr, 0)));
+    const bool agrandie = max(texParPixel.x, texParPixel.y) < 0.98;
+    vec3 scene = pc.params.z < 0.0 ? texture(bloomTex, vUv).rgb * (-pc.params.z) / max(pc.params.x, 1e-6) : agrandie ? sceneNette(uvS) : texture(hdr, uvS).rgb;
     vec3 c = visionNuit(scene, abs(pc.params.w), pc.bloom.y) * pc.params.x;   // WFS-230 : vision de nuit (rien de jour)
     c = basseLumiereNuit(c, pc.params.w);   // WFS-276 : basses lumières de la nuit relevées (rien de jour ; params.w < 0 : Ville, rien)
     // léger halo autour des zones très lumineuses (soleil, reflets) : carré de 8 × 8 pixels autour du pixel, seuillé et plafonné
