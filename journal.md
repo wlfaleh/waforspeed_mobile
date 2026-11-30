@@ -7,10 +7,6 @@ fait / fichiers / vérification / limites. **Nouvelles entrées à la fin du fic
 Exemple : `### 2026-11-03 19:43:10 — WFS-58 construit, essai simulateur lancé (Claude, session trafic)`.
 > **Archive (règle de l'utilisateur, 2026-11-06)** : ce fichier ne garde que les **2 derniers jours**. Les entrées plus anciennes sont dans `journal/archive/AAAA-MM-JJ.md` (un fichier par jour) ; ne les relire qu'en cas de besoin précis. Le PO déplace chaque jour les entrées de plus de 2 jours.
 
-### 2026-11-28 11:37:34 — Archives automatiques (robot archives)
-- Journal : 2 entrée(s) de plus de 2 jours déplacée(s) vers `journal/archive/` (2026-11-26).
-- TACHES.md : 0 ligne(s) de ticket terminé, annulé ou abandonné déplacée(s) vers `archive/taches-terminees.md`.
-
 ### 2026-11-29 11:48:55 — Archives automatiques (robot archives)
 - Journal : 7 entrée(s) de plus de 2 jours déplacée(s) vers `journal/archive/` (2026-11-27).
 - TACHES.md : 0 ligne(s) de ticket terminé, annulé ou abandonné déplacée(s) vers `archive/taches-terminees.md`.
@@ -26,3 +22,7 @@ Exemple : `### 2026-11-03 19:43:10 — WFS-58 construit, essai simulateur lancé
 - `feature/waforspeed-615` (27698134, contient 611 à 614) : passe finale, scène agrandie en Catmull-Rom borné quand elle est plus petite que l'écran ; test test_agrandissement_net OK ; zooms avant / après à 45 % dans `qa/pr/WFS-615/` : lignes et bords un peu plus nets, aucun anneau ; gain modeste (45 % reste flou).
 - Correction de ma réponse à l'utilisateur : WFS-424 (route précuite) est déjà fait en Basse (annulé le 11/11, sans objet) : ce n'est pas le levier ; le coût restant est à chercher entre décor et voitures (banc de WFS-614).
 - Lancement à la main de `build.yml` (US technique) : run #1169 (46286770321) ; APK publié dans la Release `apercu-waforspeed-615` à 17:05 UTC. Aucune PR, aucune fusion (blocage de l'utilisateur).
+
+### 2026-11-30 13:22:46 — Archives automatiques (robot archives)
+- Journal : 1 entrée(s) de plus de 2 jours déplacée(s) vers `journal/archive/` (2026-11-28).
+- TACHES.md : 0 ligne(s) de ticket terminé, annulé ou abandonné déplacée(s) vers `archive/taches-terminees.md`.
