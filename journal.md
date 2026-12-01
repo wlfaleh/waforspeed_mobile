@@ -26,3 +26,7 @@ Exemple : `### 2026-11-03 19:43:10 — WFS-58 construit, essai simulateur lancé
 ### 2026-11-30 13:22:46 — Archives automatiques (robot archives)
 - Journal : 1 entrée(s) de plus de 2 jours déplacée(s) vers `journal/archive/` (2026-11-28).
 - TACHES.md : 0 ligne(s) de ticket terminé, annulé ou abandonné déplacée(s) vers `archive/taches-terminees.md`.
+
+### 2026-12-01 18:11:38 — Statuts automatiques, bancs du matin #106 (robot statuts)
+- Run rouge (schedule, commit 2bf5dc4), aucun statut changé. Job(s) en échec : heure.
+- Tickets 🟣 contenus dans ce run : aucun.
