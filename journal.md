@@ -7,14 +7,7 @@ fait / fichiers / vérification / limites. **Nouvelles entrées à la fin du fic
 Exemple : `### 2026-11-03 19:43:10 — WFS-58 construit, essai simulateur lancé (Claude, session trafic)`.
 > **Archive (règle de l'utilisateur, 2026-11-06)** : ce fichier ne garde que les **2 derniers jours**. Les entrées plus anciennes sont dans `journal/archive/AAAA-MM-JJ.md` (un fichier par jour) ; ne les relire qu'en cas de besoin précis. Le PO déplace chaque jour les entrées de plus de 2 jours.
 
-### 2026-11-30 13:22:46 — Archives automatiques (robot archives)
-- Journal : 1 entrée(s) de plus de 2 jours déplacée(s) vers `journal/archive/` (2026-11-28).
-- TACHES.md : 0 ligne(s) de ticket terminé, annulé ou abandonné déplacée(s) vers `archive/taches-terminees.md`.
 
-### 2026-12-01 18:11:38 — Statuts automatiques, bancs du matin #106 (robot statuts)
-- Run rouge (schedule, commit 2bf5dc4), aucun statut changé. Job(s) en échec : heure.
-- Tickets 🟣 contenus dans ce run : aucun.
-
-### 2026-12-01 20:51:59 — Archives automatiques (robot archives)
-- Journal : 3 entrée(s) de plus de 2 jours déplacée(s) vers `journal/archive/` (2026-11-29).
+### 2026-12-03 02:01:00 — Archives automatiques (robot archives)
+- Journal : 3 entrée(s) de plus de 2 jours déplacée(s) vers `journal/archive/` (2026-11-30, 2026-12-01).
 - TACHES.md : 0 ligne(s) de ticket terminé, annulé ou abandonné déplacée(s) vers `archive/taches-terminees.md`.
