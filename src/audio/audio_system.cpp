@@ -41,6 +41,7 @@
 #include "pluie_sons.h"                // WFS-288 : son de la pluie (averse, tambourinage, essuie-glaces)
 #include "../world/meteo.h"            // WFS-288 : meteo::pluieActive (lecture seule)
 #include "../game/camera_vue.h"        // WFS-288 : vue choisie (vueCamera, VUES), lecture seule
+#include "baisse_choc.h"               // Évol (ANO-310) : le moteur s'efface sous un choc
 #include "chocs_sons.h"                // WFS-298 : son des chocs selon ce qu'on touche (chocs::registre en lecture seule)
 
 namespace wfs {
@@ -73,7 +74,9 @@ public:
         echos_.build((float)OUT_RATE);   // WFS-275
         pluie_.build((float)OUT_RATE);   // WFS-288
         chocsSon_.build((float)OUT_RATE);   // WFS-298
+        dtEchantillon_ = 1.f / (float)OUT_RATE;   // Évol (ANO-310) : avant le flux (lu par le rappel)
         const int rate = audioOutStart([this](float* out, int n) { remplir(out, n); });
+        if (rate) dtEchantillon_ = 1.f / (float)rate;
         if (rate && rate != OUT_RATE) for (auto& s : synths_) s->setOutputRate((float)rate);
         if (rate && rate != OUT_RATE) { lieux_.build((float)rate, nuit); tunnel_.build((float)rate); voitures_.build((float)rate); echos_.build((float)rate); pluie_.build((float)rate); chocsSon_.build((float)rate); }   // WFS-261, WFS-272, WFS-275, WFS-288, WFS-298
         sfx_.build((float)(rate ? rate : OUT_RATE));   // WFS-28 : bruitages calculés une fois, à la fréquence du flux
@@ -213,7 +216,13 @@ private:
             const int k = std::min(n - fait, BLOC);
             float* m = blocMono_.data(); float* G = blocG_.data(); float* D = blocD_.data(); float* bus = blocBus_.data();
             std::fill(G, G + k, 0.f); std::fill(D, D + k, 0.f);
-            renderInto(m, k, now); sfx_.mix(m, k, now, G, D);   // WFS-272 : la sirène sort à gauche / à droite (G, D)
+            renderInto(m, k, now);
+            {   // Évol (ANO-310) : baisse du moteur seul sous un choc (avant les bruitages : le coup sourd garde son niveau)
+                const uint32_t num = baisseDemande_.numero.load(std::memory_order_acquire);
+                if (num != baisseVue_) { baisseVue_ = num; baisseEnv_.declencher(baisseDemande_.gain.load(std::memory_order_relaxed)); }
+                if (baisseEnv_.gain < 0.9999f || baisseEnv_.tenue > 0) { const float dte = dtEchantillon_.load(std::memory_order_relaxed); for (int i = 0; i < k; i++) m[i] *= baisseEnv_.pas(dte); }
+            }
+            sfx_.mix(m, k, now, G, D);   // WFS-272 : la sirène sort à gauche / à droite (G, D)
             for (int i = 0; i < k; i++) bus[i] = m[i] + 0.5f * (G[i] + D[i]);   // écho : moteur, bruitages, sirène
             voitures_.mix(G, D, bus, k, sfx_.master, now - sfx_.lastUpdate.load() < 0.25);   // WFS-272 : autres voitures, passage, klaxon
             chocsSon_.mix(G, D, bus, k, master);   // WFS-298 : son de l'obstacle touché (gauche / droite, écho du tunnel) ; sans choc : rien
@@ -403,6 +412,7 @@ private:
     // son coup sourd), l'obstacle du registre le plus proche de la voiture (≤ 0,5 m), sinon l'autre voiture la plus proche (≤ 1 m),
     // dit la famille du son ; le côté vient de son azimut (panoramique de WFS-272). Vitesse d'impact : celle du petit choc
     // (lastImpact × vitesse max, comme chocs_cartes.cpp) ; accident : vitesse du joueur au pas d'avant (≥ 14 m/s, seuil de l'accident)
+    baisse::Demande baisseDemande_; baisse::Enveloppe baisseEnv_; uint32_t baisseVue_ = 0; std::atomic<float> dtEchantillon_{1.f / 48000.f};   // Évol (ANO-310) : écrit au démarrage du flux, lu par le rappel
     sonchocs::SonsChocs chocsSon_; const Course* courseChoc_ = nullptr; int bumpsVus_ = 0, accidentsVus_ = 0; float vAvant_ = 0;
     void sonsChocs(const GameView& g) {
         const Course* c = activeCourse();
@@ -415,6 +425,7 @@ private:
         bumpsVus_ = c->bumps; accidentsVus_ = c->accidents;
         if (petit || accident) {
             const float v = accident ? std::max(14.f, vAvant_) : (float)(c->lastImpact * MAX_SPEED * M);
+            baisseDemande_.poser(v, accident);   // Évol (ANO-310) : le moteur s'efface sous le choc (thread audio)
             const Player& pl = *g.player; Track& t = *g.track;
             const TrackPoint P = t.pointLisse(pl.dist, pl.playerX * RW);
             sonchocs::Rect moi; moi.x = P.x; moi.z = P.z; moi.cap = P.th + pl.heading; moi.hl = g.car->d.L / 2; moi.hw = g.car->d.W / 2;

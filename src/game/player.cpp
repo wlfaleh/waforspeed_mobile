@@ -102,7 +102,7 @@ void Player::reset(const CarDef& c) {
     position = dist = playerX = speed = steer = heading = odo = 0;
     latAcc = lonAcc = 0; nitro = config().nitro.depart; nitroOn = braking = reversing = reculVoulu = false;
     playerSpin = spinYaw = controlLock = 0;
-    fileAide_ = playerX; finPasX_ = 1e9; cedeAuDoigt_ = true; freinAide = false;   // WFS-258 : maintien de voie repris à la position de la voiture
+    fileAide_ = playerX; finPasX_ = 1e9; cedeAuDoigt_ = true; freinAide = false; contactBord_ = 0;   // WFS-258 : maintien de voie repris à la position de la voiture
 }
 
 void Player::update(double dt, const DriveInput& in, Track& track, bool playing) {
@@ -454,20 +454,30 @@ void Player::updateMonde(double dt, const DriveInput& in, Track& track, bool pla
     heurter(track, x0, z0, cap0, monde.x, monde.z, monde.cap, monde.vx, monde.vz, monde.r, P.masse, P.Iz);   // WFS-256 : chocs avec le décor
     projeter(track);
 
-    // glissière (bord de la carte) : la voiture glisse le long, sa vitesse vers l'extérieur est annulée, son cap redressé
+    // glissière (bord de la carte) : la voiture glisse le long, sa vitesse vers l'extérieur est annulée, son cap redressé.
+    // Évol (ANO-318, WFS-600) : avant, le cap n'était redressé que pendant le pas où la voiture dépassait le bord ; plaquée
+    // contre la glissière par ses pneus, elle n'en dépassait presque plus et restait en travers (jusqu'à 52° entre le cap et la
+    // trajectoire, frein tenu : « glisse en crabe vers le trottoir »). Le contact est maintenant gardé 0,3 s tant que la voiture
+    // frotte encore (à moins de 40 cm du bord) : la caisse pivote jusqu'à s'aligner sur la glissière, comme une vraie voiture
+    // dont l'avant accroche le rail, d'autant plus vite qu'elle roule vite (rien à l'arrêt).
     const double edge = track.map() ? track.map()->edge : 1.6;
-    if (std::abs(playerX) > edge) {
+    const bool dehors = std::abs(playerX) > edge;
+    contactBord_ = dehors ? 0.3 : std::max(0.0, contactBord_ - dt);
+    if (dehors || (!g_avantEvol318 && contactBord_ > 0 && std::abs(playerX) > edge - 0.4 / RW)) {
         const double cote = playerX > 0 ? 1.0 : -1.0;
-        playerX = cote * edge;
+        if (dehors) playerX = cote * edge;
         const TrackPoint C = track.pointLisse(dist, playerX * RW);
-        monde.x = C.x; monde.z = C.z;
-        const double nx = std::cos(C.th) * cote, nz = std::sin(C.th) * cote, vn = monde.vx * nx + monde.vz * nz;
-        if (vn > 0) { monde.vx -= nx * vn * 1.1; monde.vz -= nz * vn * 1.1; }
-        const double frot = std::max(0.0, 1 - dt * 1.5);   // frottement contre la glissière
-        monde.vx *= frot; monde.vz *= frot;
+        if (dehors) {
+            monde.x = C.x; monde.z = C.z;
+            const double nx = std::cos(C.th) * cote, nz = std::sin(C.th) * cote, vn = monde.vx * nx + monde.vz * nz;
+            if (vn > 0) { monde.vx -= nx * vn * 1.1; monde.vz -= nz * vn * 1.1; }
+            const double frot = std::max(0.0, 1 - dt * 1.5);   // frottement contre la glissière
+            monde.vx *= frot; monde.vz *= frot;
+        }
         if (std::sin(heading) * cote > 0) {
+            const double vit = std::hypot(monde.vx, monde.vz), taux = g_avantEvol318 ? BORDURE_RENVOI : BORDURE_RENVOI * std::clamp(vit / 8.0, 0.0, 1.0);
             const double ax = std::abs(heading) > PI_D / 2 ? (heading > 0 ? PI_D : -PI_D) : 0.0, dev = heading - ax;
-            heading = ax + (dev > 0 ? 1 : -1) * std::max(0.0, std::abs(dev) - BORDURE_RENVOI * dt);
+            heading = ax + (dev > 0 ? 1 : -1) * std::max(0.0, std::abs(dev) - taux * dt);
             monde.cap = C.th + heading; monde.r *= 0.5;
         }
     }

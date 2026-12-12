@@ -49,6 +49,9 @@ inline bool g_avantWfs316 = false;
 // WFS-391 : banc seulement (WFS_BANC=sol) : rejoue le sol d'avant la correction (toute la résistance × μ au freinage, bas-côté
 // enneigé au μ du paquet sans borne) pour les captures « avant » ; toujours faux dans le jeu
 inline bool g_avantWfs391 = false;
+// Évol (ANO-318) : banc seulement (WFS_BANC=evol-crabe) : rejoue la glissière et l'accident d'avant la correction (cap redressé
+// seulement au pas où la voiture dépasse le bord, tête-à-queue seulement dessiné) pour les captures « avant » ; toujours faux dans le jeu
+inline bool g_avantEvol318 = false;
 // WFS-258 : banc seulement (WFS_BANC=virages) : l'aide activée ne ralentit pas avant les virages et ne tient pas la file
 // (comportement de main) ; faux dans le jeu
 inline bool g_avantWfs258 = false;
@@ -88,7 +91,12 @@ struct Player {
     // WFS-295 (RG-03) : commandes bloquées 0,5 s au plus après un accident (avant : 0,6 + 1,2 × impact, jusqu'à 1,8 s)
     // (voiture du joueur ; l'ordinateur, Aide::Web, garde les règles du jeu web, référence de test_course)
     void accident(double impact, int side) {
-        playerSpin = side * (3 + impact * 9);
+        // Évol (ANO-318) : conduite dans le monde, le choc donne une vraie vitesse de lacet à la caisse (choc latéral excentré :
+        // Δr = J · bras / Iz, ≈ 0,3 à 1,2 rad/s pour un impact de 0 à 1 : 20 à 60° de lacet, comme un accrochage latéral réel) ; les pneus, l'ESP et le joueur font le reste : la voiture
+        // va où elle pointe. Avant : tête-à-queue seulement dessiné (spinYaw, jusqu'à 290°) pendant que la trajectoire continuait
+        // tout droit : la voiture « pivotait et avançait en crabe ». Ancienne conduite (ordinateurs, Aide::Web) : inchangée.
+        if (modeleMonde() && !g_avantEvol318) { monde.r += side * (0.3 + 0.9 * std::clamp(impact, 0.0, 1.0)); playerSpin = 0; }
+        else playerSpin = side * (3 + impact * 9);
         controlLock = aide == Aide::Web || g_avantWfs295 ? 0.6 + impact * 1.2 : 0.2 + 0.3 * std::clamp(impact, 0.0, 1.0);
     }
     // une étape de conduite (dt en secondes) ; analog : braquage continu (-1..1) du tactile
@@ -121,6 +129,7 @@ private:
     bool enfonceParPivot(double x, double z, double cap0, double cap1) const;   // conduite d'avant : pivot sur place sans s'enfoncer
     std::vector<chocs::Obstacle> obstaclesProches_;   // WFS-256 : obstacles du voisinage (tampon gardé : pas d'allocation par pas)
     bool cedeAuDoigt_ = true;   // WFS-258 : la limite de l'aide cède au doigt (sous 95 km/h ; reprend au-dessus de 100 km/h)
+    double contactBord_ = 0;   // Évol (ANO-318) : temps restant du contact avec la glissière (s), cap redressé tant qu'elle frotte
     double fileAide_ = 0;   // WFS-258 : file (demi-largeurs) où le joueur a laissé la voiture (maintien de voie de l'aide)
     double finPasX_ = 1e9, finPasD_ = 1e9;   // WFS-258 : pose à la fin du pas précédent (ancienne conduite)
     double facRoute_ = 1;   // WFS-295 : 1 − k·n (rayon à l'écart n de l'axe), au moins 0,2
