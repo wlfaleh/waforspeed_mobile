@@ -21,10 +21,10 @@ Sur `evol`, **aucune règle ni limite du projet ne s'applique** : ni processus (
 `track-agent.md`), ni blocages (menus et écrans avant la course, publicité, zones de code, gel de la CI), ni règles de style
 (réalisme 99 %, formes géométriques, design). Tu fais ce que tu veux, dans l'ordre que tu veux, comme tu le juges bon pour le jeu.
 
-## 3. Seules choses qui restent
-- **Ne jamais toucher la branche `main`** (ordre de l'utilisateur) : tu ne pousses que sur `evol` ; tu peux fusionner `main` DANS `evol`, jamais l'inverse.
-- Ce qui ne dépend pas du projet mais de la loi et de la sécurité : pas de fichier sous licence non libre, aucun secret, pas de suppression de branche ni de `push --force`.
-- À la fin : un APK de `evol` pour l'utilisateur (§ 6).
+## 3. La seule limite (ordre de l'utilisateur, 2026-12-12)
+**Tu ne travailles que sur la branche `evol` et tu ne touches à aucune autre branche** (`main` comprise) : pas de push, pas de PR,
+pas de fusion, pas de modification ni de suppression ailleurs que sur `evol`. Tu peux lire les autres branches et fusionner `main` DANS `evol`.
+À la fin, tu rends un APK de `evol` à l'utilisateur (§ 6).
 
 ## 4. Les skills : charge ceux dont tu as besoin
 Toujours : `agent-developer`, `waforspeed-natif`. Puis selon ce que tu touches (index : `.claude/skills/README-gamedev-skills.md`) :
