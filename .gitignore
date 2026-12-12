@@ -10,3 +10,4 @@ tools/node_modules
 # WFS-220 (RG-05) : caches Python, jamais suivis
 __pycache__/
 build-windows/
+apk-evol/

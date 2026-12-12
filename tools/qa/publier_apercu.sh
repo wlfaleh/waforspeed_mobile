@@ -109,7 +109,7 @@ essayer() {
 
 # ---------------------------------------------------------------- Release
 tag=apercu
-case "$GITHUB_REF_NAME" in feature/*) tag="apercu-${GITHUB_REF_NAME#feature/}";; claude/*) tag="apercu-${GITHUB_REF_NAME#claude/}";; esac
+case "$GITHUB_REF_NAME" in evol) tag="apercu-evol";; feature/*) tag="apercu-${GITHUB_REF_NAME#feature/}";; claude/*) tag="apercu-${GITHUB_REF_NAME#claude/}";; esac
 # WFS-277 : Release choisie par l'appelant (photos de chaque fusion dans « apercu-fusion », les bancs du matin gardent « apercu »)
 [ -n "${TAG_APERCU:-}" ] && tag=$TAG_APERCU
 titre="Aperçu — construction ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7})"   # RG-04 : commit de l'APK

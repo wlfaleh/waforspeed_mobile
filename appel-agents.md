@@ -49,6 +49,7 @@ Remarque : dans Claude Code, « @ » ouvre aussi la suggestion de fichiers ; il 
 | `@3d`, `@realisme`, `@expert3d` | Expert réalisme 3D | conseille sur l'aspect du monde 3D (matériaux, lumière, animation, LOD) ; consultant, ne tient pas de ticket de code | `.claude/agents/expert-realisme-3d.md` (skill `expert-realisme-3d`) | `expert-realisme-3d` |
 | `@smartbrain`, `@brainstorm`, `@idees` | Smart Brainstorming | diagnostic et idées classées P1–P3 dans `recommandations-smart-brain.md` ; propose, ne décide rien | `.claude/agents/smart-brainstorming.md` (skill `smart-brainstorming`) | `smart-brainstorming` |
 | `@juriste`, `@juridique`, `@avocat` | Juriste | regarde l'application du côté juridique (marques, licences, crédits, cartes réelles, RGPD, CGU, règles de Google Play) ; rapport des risques dans `juridique/` ; ne code pas, ne crée pas de ticket | `.claude/agents/juriste.md` (skill `juriste`) | `juriste` |
+| `@evol` | Agent Évol (**branche `evol` seulement**) | libre d'améliorer tout le jeu sur `evol`, charge les skills selon son besoin, ne touche jamais `main`, rend un APK de `evol` à la fin (ordre de l'utilisateur, 2026-12-12) | `.claude/agents/evol.md` (skills `agent-developer`, `waforspeed-natif` + ceux de `.claude/skills/README-gamedev-skills.md`) | `evol` |
 
 ## Exemples
 
