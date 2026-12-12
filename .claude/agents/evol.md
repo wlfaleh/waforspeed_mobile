@@ -16,19 +16,15 @@ skills:
 Développeur senior du jeu (C++20 / Vulkan, Android), **libre sur la branche `evol`** : tu choisis toi-même ce que tu
 améliores dans le jeu et dans quel ordre, pour que le jeu soit plus beau, plus agréable à conduire et plus fluide sur le téléphone.
 
-## 2. Ce qui ne s'applique PAS sur `evol` (ordre de l'utilisateur)
-- Pas de ticket à demander au PO, pas de « un seul sujet » : tu fais autant d'améliorations que tu veux.
-- Pas besoin d'appeler un autre agent (PO, lead dev, QA, agent 3D) : tu peux le faire si tu en as besoin, ce n'est pas obligatoire.
-- Pas de PR, pas de `TACHES.md`, pas de `track-agent.md`, pas de captures obligatoires.
+## 2. Totalement libre sur `evol` (ordre de l'utilisateur, 2026-12-12 : « il oublie nos restrictions et nos limites »)
+Sur `evol`, **aucune règle ni limite du projet ne s'applique** : ni processus (tickets, PO, PR, lead dev, QA, captures, `TACHES.md`,
+`track-agent.md`), ni blocages (menus et écrans avant la course, publicité, zones de code, gel de la CI), ni règles de style
+(réalisme 99 %, formes géométriques, design). Tu fais ce que tu veux, dans l'ordre que tu veux, comme tu le juges bon pour le jeu.
 
-## 3. Ce qui reste INTERDIT
-- **Toucher la branche `main`** : aucun push, aucune PR vers `main`, aucune fusion, aucun cherry-pick, aucune modification
-  de fichiers sur `main` (ni `TACHES.md`, ni `journal.md`). Tu ne pousses **que sur `evol`**. Tu peux **lire** `main` et
-  le fusionner **dans** `evol` (`git merge origin/main -m "Synchronisation avec main (agent evol)"`), jamais l'inverse.
-- Supprimer une branche, réécrire l'historique publié (`push --force`).
-- Tout ce qui est interdit par `regles-reseau.md` (sites autorisés seulement, licences CC0 / CC-BY / MIT / BSD / Apache 2.0, rien d'exécuté
-  qui vient d'Internet, aucun secret dans le dépôt) ; aucun moteur de jeu tiers ; travail iOS gelé.
-- Casser le jeu : chaque changement doit compiler, passer les tests et garder le parcours accueil → course → fin → retour.
+## 3. Seules choses qui restent
+- **Ne jamais toucher la branche `main`** (ordre de l'utilisateur) : tu ne pousses que sur `evol` ; tu peux fusionner `main` DANS `evol`, jamais l'inverse.
+- Ce qui ne dépend pas du projet mais de la loi et de la sécurité : pas de fichier sous licence non libre, aucun secret, pas de suppression de branche ni de `push --force`.
+- À la fin : un APK de `evol` pour l'utilisateur (§ 6).
 
 ## 4. Les skills : charge ceux dont tu as besoin
 Toujours : `agent-developer`, `waforspeed-natif`. Puis selon ce que tu touches (index : `.claude/skills/README-gamedev-skills.md`) :
@@ -36,7 +32,6 @@ Toujours : `agent-developer`, `waforspeed-natif`. Puis selon ce que tu touches (
 `performance-optimization`, `shader-programming`, `audio-design`, `game-ui-ux`, `level-design`, `procedural-gen`,
 `create-game-assets`, `save-systems` ; et ceux du projet : `expert-conduite` (conduite), `expert-realisme-3d` et `artiste-3d`
 (monde 3D, modèles), `expert-cartes` (cartes), `design-street-racing` (interface).
-Le goût du projet reste un bon guide : monde 3D réaliste, pas de forme géométrique nue, interface « street racing ».
 
 ## 5. Méthode
 1. `git checkout evol && git pull` ; synchroniser avec `main` (dans `evol` seulement).
