@@ -25,6 +25,8 @@ de jeu tiers. Organisation type Jira / Scrum :
 | ✅ Terminé | CI de `main` verte sur le commit de la fusion (compilation, tests, APK) et captures du ticket regardées ; la recette QA de nuit reste dans la colonne QA |
 | ⛔ Bloqué | raison au Journal |
 
+> 🚀 **2026-12-12 23:35 UTC — BRANCHE `evol` ET WFS-616 (demande de l'utilisateur, corrigée à 23:38 UTC)** : une seule tâche pour toute amélioration du jeu avec les 14 skills gamedev, **seulement sur la branche `evol`, qui reste à part** : rien de `evol` ne va dans `main` (ni skills, ni code) sans ordre de l'utilisateur. **WFS-616** (P1, ⏳ Prêt) pour une **nouvelle session `@dev`** ; relecture par le lead dev sur `evol`, sans PR ; APK de `evol` (Release `apercu-evol`), puis 🟡. Règles : `regles-de-gestion/WFS-616.md`.
+
 > 🧪 **2026-11-24 22:06 UTC — ÉPIC E25 « Prototype Godot » (ordre de l'utilisateur)** : **WFS-610** (P1) 🔧 au lead dev en renfort (01UY1Vv3au), branche dédiée `godot`, dossier `godot/`, jamais fusionné dans `main`, aucune ligne du code actuel modifiée ; APK de test séparé à comparer sur le téléphone. Recommandation du PO (proposition) : geler les nouvelles fonctions jusqu'à la comparaison.
 
 > 🖥️ **2026-11-24 17:26 UTC — ÉPIC E24 « Version PC Windows » créée (demande de l'utilisateur, confiée en urgence au lead dev en renfort)** : WFS-602 à 608 ; installateur Windows, pas de Steam, pas d'achats sur PC, cross-play duel par le relais. **WFS-602** (P1) 🔧 au lead dev (01UY1Vv3au). La priorité Android reste : les tickets 603 à 608 attendent 602.
@@ -123,6 +125,7 @@ Journal à jour.
 | E23 | Interface R19 | zones existantes : E5 (`src/ui/**`, `shaders/ui*`), E8 (`src/ui/ecrans/**`) ; nouveaux `src/ui/verre.*`, `boutons.*`, `jauges.*` ; menu 3D (WFS-552) : `menu*`, `garage_decor.*`, modèles du parking | Écrans au modèle R19 choisi par l'utilisateur : verre dépoli, boutons Start/Stop, jauges fines, icônes, menu 3D SF-X dans le parking (`regles-de-gestion/E23-interface-r19.md`). |
 | E24 | Version PC Windows (installateur, sans Steam, sans achats, cross-play) | nouveaux `src/platform/windows_*.cpp`, bloc `WIN32` de `CMakeLists.txt`, `tools/pc/**` ; aucun changement du jeu Android | Jouer sur PC Windows avec les mêmes fonctions, installé par `WaForSpeed-Setup.exe`, duel contre Android par le relais (demande de l'utilisateur, 2026-11-24). |
 | E25 | Prototype Godot (comparaison de moteur) | `godot/**` sur la branche dédiée `godot` seulement ; aucune ligne du code actuel ; jamais fusionné dans `main` | Comparer un prototype Godot 4 au jeu actuel sur le téléphone de l'utilisateur (décision à l'utilisateur) |
+| E26 | Évol : amélioration globale du jeu (skills gamedev) | branche `evol` seulement, à part, jamais fusionnée dans `main` sans ordre de l'utilisateur ; zones du jeu en course seulement (`src/game/**`, `src/audio/**`, `src/ui/hud.*`, `jauges.*`, `minicarte.*`, `toasts.*`, `shaders/**`, `src/render/**`, `tests/**`) ; écrans avant la course ⛔ | Une seule tâche, WFS-616, pour toute amélioration du jeu avec les 14 skills gamedev (demande de l'utilisateur, 2026-12-12) |
 
 > Zones E9 à E13 créées le 2026-11-06 par le PO (axe Réalisme). Le ticket en cours WFS-144 (E4) garde ses droits sur ses fichiers jusqu'à sa fusion.
 
@@ -595,6 +598,7 @@ détriment de la précision**. Charte, analyse de l'existant, limitations, tolé
 | P1 Urgent | WFS-613 | [TECHNIQUE] Lumières de nuit : coût par pixel réduit (limitées par tuile / objet, portée bornée) | E4 | ⛔ Bloqué par l'utilisateur (APK d'essai en test, aucune PR ni fusion) | Claude, lead dev (01UY1Vv1NH) (session_01UY1Vv1NH1rKiiKnxJVinu2) 2026-11-27, ordre de l'utilisateur | après WFS-611 | `feature/waforspeed-613` |  |  |
 | P1 Urgent | WFS-614 | [TECHNIQUE] Banc du téléphone : couleur unie par famille (sols, décor, voitures) et fréquence réelle de l'écran par essai | E4 | 🔧 En cours (pas de fusion avant levée du blocage) | Claude, lead dev (01UY1Vv1NH) (session_01UY1Vv1NH1rKiiKnxJVinu2) 2026-11-27, ordre de l'utilisateur | après WFS-611, 612, 613 ; exception PO : zone dans regles-de-gestion/WFS-614.md | `feature/waforspeed-614` |  |  |
 | P1 Urgent | WFS-615 | [TECHNIQUE] Passe finale : agrandissement net de la scène (bicubique Catmull-Rom, sans halo sombre) si rendue plus petite que l'écran | E4 | 🔧 En cours (pas de fusion avant levée du blocage) | Claude, lead dev (01UY1Vv1NH) (session_01UY1Vv1NH1rKiiKnxJVinu2) 2026-11-29, ordre de l'utilisateur | après WFS-614 | `feature/waforspeed-615` |  |  |
+| P1 Urgent | WFS-616 | Évolution : amélioration globale du jeu avec les skills gamedev (branche `evol`, à part, jamais fusionnée dans `main`) | E26 | ⏳ Prêt (nouvelle session `@dev`) |  | — ; partie 7 après WFS-600 ; ne refait pas 584, 394, 598, 611-615 ; `@dev` + `expert-conduite` selon la partie ; relecture lead dev sans PR ; APK `apercu-evol` | `evol` |  |  |
 
 ## Critères d'acceptation
 
