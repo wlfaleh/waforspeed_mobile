@@ -17,7 +17,9 @@
 > - Alerte ⚠️ quand un ticket n'a rien reçu depuis plus de 2 h, ou n'a pas de branche 30 min après l'attribution ; 🔴 pour un ticket P1.
 
 
-**Dernière mise à jour** : 2026-11-29 16:53:03 UTC (po-scrum-master)
+**Dernière mise à jour** : 2026-12-12 23:35:08 UTC (po-scrum-master)
+
+> 🚀 **23:35 UTC (2026-12-12)** : **WFS-616** (P1, E26, évolution globale du jeu avec les skills gamedev, branche `evol`) créé, ⏳ Prêt pour une **nouvelle session `@dev`** (aucune session libre ; l'utilisateur en ouvre une).
 
 > 🚀 **16:53 UTC (2026-11-29)** : **WFS-615** (P1, E4, agrandissement net de la scène en bicubique) au lead dev en renfort (01UY1Vv1NH) après « Toujours KO / qualité zéro » de l'utilisateur ; branche partie de `feature/waforspeed-614`, pas de PR ni de fusion avant la levée du blocage.
 
