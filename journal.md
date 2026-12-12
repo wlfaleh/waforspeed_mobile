@@ -21,3 +21,10 @@ Exemple : `### 2026-11-03 19:43:10 — WFS-58 construit, essai simulateur lancé
 - Fait : épic **E26** « Évol » ; **WFS-616** (P1, ⏳ Prêt, nouvelle session `@dev`), branche `evol` (ordre de l'utilisateur, au lieu de `feature/waforspeed-616`) ; règles `regles-de-gestion/WFS-616.md` : 10 parties dans l'ordre (sauvegarde, caméra et sensations, commandes, IA, son, HUD en course, physique après WFS-600, performance sans refaire WFS-611 à 615, shaders avec avis `@3d`, rythme des circuits sans changer le décor cuit), une PR par partie, fusion par le lead dev seulement, statut final 🟡.
 - L'ordre « une seule tâche » passe avant la règle « un ticket = au plus une journée ». Aucune attribution : le ticket ira à la prochaine session `@dev` qui le demande. Réponse dans `tache utilisateur.md`.
 
+### 2026-12-12 23:38:40 — WFS-616 corrigé : la branche `evol` reste à part (po-scrum-master)
+- Correction de l'utilisateur (2026-12-12, transmise par l'agent smartbrain) : « Non non on va utiliser dans la branche evol les skills de la photo. »
+- Fait : `regles-de-gestion/WFS-616.md` (RG-01, RG-04 à RG-06), ligne de `TACHES.md`, bandeau et épic E26 : travail et skills **seulement sur `evol`** ; synchronisation `main` → `evol` uniquement ; **aucune PR ni fusion vers `main`** sans ordre de l'utilisateur.
+- Relecture choisie (la plus simple, sans risque de fusion par le lead dev automatique) : **sans PR** ; le lead dev relit `git diff <début>..<fin>` sur `evol` et les captures `qa/pr/WFS-616/<partie>/`, verdict dans `revue.md` sur `evol` et une ligne au journal.
+- APK : exception à la règle « pas de CI de branche » à cause de cet ordre : `workflow_dispatch` de `build.yml` sur `evol`, une fois par partie validée, un run à la fois. Avant le 1er lancement, cas `evol) tag="apercu-evol"` ajouté sur `evol` dans `tools/qa/publier_apercu.sh` (sinon l'APK de `evol` écraserait la Release `apercu` de `main`). Statut final : 🟡 sur l'APK de la Release `apercu-evol`.
+- Réponse sous la demande dans `tache utilisateur.md`.
+
