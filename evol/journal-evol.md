@@ -123,3 +123,39 @@
   Ville Basse 10,8 → 7,8 ms (Ville Haute : dans le bruit) ; image complète Campagne Basse 792 → 516 ms (lavapipe) ; 167 tests CPU verts.
 - Limite : le gain réel se mesure sur le téléphone (banc du téléphone des Réglages) ; les pics restants du banc PC viennent du
   traitement synchrone des sondes locales propre au banc (`synchrone()`), asynchrone sur le téléphone.
+
+### 2026-12-13 03:19:24 — 9. La voiture de la course est celle du garage (WFS-601, ANO-319) (agent evol, chantier voiture du garage)
+- **Cause trouvée** (reproduite sur le banc PC, parcours réel du joueur par touchers : partie sur la Corniche → garage → onglet
+  « Skins » → Camouflage → « Choisir » → Terrain → « Rouler » sur la carte déjà chargée) :
+  1. « Choisir » demande la voiture (`GameView::choisirVoiture`) ; au changement d'écran suivant, `Game::appliquerEcran` lance
+     d'abord `Game::setCar`, qui pose la skin possédée sur la voiture de la course, **puis** prévient les écrans (`onEcran`) ;
+     le garage, en partant (`SkinGarage::quitter`), rendait alors « son » aperçu en libérant l'unique texture d'habillage…
+     qui était déjà celle de la voiture de la course ; et il ne la reposait pas (« Game::setCar s'en charge » : faux, il était
+     passé avant). Résultat : voiture nue, c'est-à-dire **la peinture choisie sous la skin** (ici « Vert ») : la GT5 verte unie de
+     la vidéo. Même chose pour toutes les voitures à skin.
+  2. Le défaut ne se voyait pas sur le banc d'avant (garage-skins) parce que sa course changeait de carte : la partie était
+     reconstruite (`Game::init` → `setCar`) et la skin reposée. Sur le téléphone, on repart sur la carte déjà chargée
+     (« déjà chargée, pas de reconstruction ») : la skin restait perdue.
+  3. Le « trou noir » de la lunette : le modèle d'origine de la GT5 (Corvette C7, CC BY) n'a **rien sous le hayon vitré** : à
+     travers le verre on voyait 85 cm de vide jusqu'au soubassement, bordé des faces internes grises des panneaux. Avec la
+     skin camouflage (claire) autour, ce vide sautait aux yeux ; au garage (plateau sombre), il passait inaperçu.
+  - Ni le modèle, ni son niveau de détail ne changent entre garage et course : même fichier `cars/mustang.wfm`, voiture du
+    joueur toujours dessinée complète (`dessinJoueur`, WFS-265). Les vitres sont bien dessinées (verre teinté) : ce qu'on
+    voyait « sans vitres » était le pilote à travers les vitres latérales (normal) et ce coffre vide.
+- **Corrections** :
+  - `src/ui/garage_skin.cpp` (`quitter`) : si la texture posée habille déjà la voiture de la course, le garage n'y touche plus ;
+    sinon il rend son aperçu et **repose toujours** l'habillage de la course.
+  - `src/game/game.cpp` : `Game::habillerJoueur` (choix unique de la skin et des autocollants, utilisé par `setCar`) et **filet
+    de sécurité à l'entrée en course** : si l'habillage voulu n'est pas sur la voiture du joueur (n'importe quel chemin : garage,
+    atelier, salon, menu), il est reposé (hors course, une fois, journal « WFS-601 : entrée en course… »).
+  - `tools/coffre_voitures.mjs` (nouveau) : bac de coffre moquetté sous la lunette de la GT5 (fond à 0,50 m, parois arrondies,
+    cloison avant basse, 202 triangles, moquette noire), ajouté en dernier au `.wfm` et à chaque niveau du `.lod` ;
+    `correctifs_voitures.h` : la GT5 a 33 matériaux (optiques avant inchangées) ; crédit complété dans `assets/licences/mustang.txt`.
+  - Verre des voitures (`shaders/vehicule.glsl`, `vitre`) : le reflet vient de l'environnement de la pièce (sonde de la course,
+    comme la peinture) et s'ajoute à ce qu'on voit au travers (il était multiplié par l'opacité) : la lunette renvoie un peu
+    plus le décor (mesure au centre du hayon, vue de dessus : 0,040 → 0,051 en sRGB, gain faible à cet angle, Fresnel ≈ 5 %).
+  - Variable de banc `WFS_AVANT_601=1` : comportement d'avant (captures avant / après seulement).
+- **Vérifié** : nouveau banc `WFS_BANC=evol-voiture` (`src/ui/evol_voiture_banc.cpp`) : 5 parcours en images (GT5 Camouflage sur
+  vert de jour et de nuit, 208 Rallye sur rouge, Golf Drift Tokyo sur blanc, M4 jaune sans skin : garage, course de dos, 3/4
+  arrière, lunette, côté) et contrôle chiffré des 17 voitures (skin posée sur la voiture de la course = skin choisie) ;
+  avant : « ÉCART … posée : aucune » ; après : OK. Tests CPU (dont `test_phares_optiques`).

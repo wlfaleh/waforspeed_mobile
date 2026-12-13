@@ -146,11 +146,11 @@ inline const PhareVoiture PHARES_AVANT[] = {
     {"model3", 37, {12, false, 0.45f, 0.92f, 0.55f, 0.85f, -1.70f}},
     {"model3", 37, {13, false, 0.45f, 0.92f, 0.55f, 0.85f, -1.70f}},
     {"model3", 37, {14, true, 0.45f, 0.92f, 0.55f, 0.85f, -1.70f}},
-    // Mustang (Corvette C7) : bandeau et projecteur ; glaces
-    {"mustang", 32, {10, false, 0.55f, 0.90f, 0.56f, 0.78f, -1.50f}},
-    {"mustang", 32, {14, false, 0.55f, 0.90f, 0.56f, 0.78f, -1.50f}},
-    {"mustang", 32, {24, true, 0.55f, 0.90f, 0.56f, 0.78f, -1.50f}},
-    {"mustang", 32, {20, true, 0.55f, 0.90f, 0.56f, 0.78f, -1.50f}},
+    // Mustang (Corvette C7) : bandeau et projecteur ; glaces   // WFS-601 (agent evol) : 33 matériaux depuis le coffre moquetté (tools/coffre_voitures.mjs, ajouté en dernier : rangs inchangés)
+    {"mustang", 33, {10, false, 0.55f, 0.90f, 0.56f, 0.78f, -1.50f}},
+    {"mustang", 33, {14, false, 0.55f, 0.90f, 0.56f, 0.78f, -1.50f}},
+    {"mustang", 33, {24, true, 0.55f, 0.90f, 0.56f, 0.78f, -1.50f}},
+    {"mustang", 33, {20, true, 0.55f, 0.90f, 0.56f, 0.78f, -1.50f}},
     // 208 : projecteur et 3 griffes (crocs de jour hors zone) ; glace fumée
     {"p208", 18, {10, false, 0.45f, 0.80f, 0.66f, 0.86f, -1.50f}},
     {"p208", 18, {12, true, 0.45f, 0.80f, 0.66f, 0.86f, -1.50f}},

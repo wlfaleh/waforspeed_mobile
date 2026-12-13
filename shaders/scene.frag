@@ -215,7 +215,7 @@ void main() {
     float alpha = base.a * detailK;   // pièce transparente plus fine qu'un pixel : couverture partielle (WFS-42)
     if (aF(flags, F_EAU)) alpha = eauAlpha;   // WFS-380 (RG-04) : sillage et éclaboussure en dentelle
     if (aF(flags, F_GLASS)) {
-        vitre(col, alpha, albedo, skyAmb, R, sun, NoV, NoH, NoL);
+        vitre(col, alpha, albedo, skyAmb, env, sun, NoV, NoH, NoL);   // WFS-601 : reflet de l'environnement
     }
     if (aF(flags, F_INTERIEUR)) col += interieurFenetre(N, V, skyAmb) * (vec3(1.0) - Fe);   // WFS-161 (accroche) : pièce derrière la vitre
     else if (retro) col = refletRetro;   // WFS-324 : reflet du rétroviseur, déjà en lumière de la scène (pas de facteur des lumières

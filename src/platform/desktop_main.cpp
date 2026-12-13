@@ -59,7 +59,8 @@ namespace wfs { int benchDepartCampagne(Game& g, Renderer& r, const std::string&
 namespace wfs { int benchPortiqueDepart(Game& g, Renderer& r, const std::string& out); }   // WFS-559 (accroche) : portique_depart_banc.cpp
 namespace wfs { int benchPortiqueCheckpoint(Game& g, Renderer& r, const std::string& out); int benchModesPhotos(Game& g, Renderer& r, const std::string& out); int benchModesEcran(Game& g, Renderer& r, const std::string& out); }   // WFS-562 (accroche) : portique_checkpoint_banc.cpp, modes_photos_banc.cpp
 #include "../game/conduite_banc.h"   // WFS-241 (accroche) : WFS_BANC=conduite
-namespace wfs { int benchEvolCrabe(Game& g, Renderer& r, const std::string& out); }   // Évol (ANO-318) : WFS_BANC=evol-crabe
+namespace wfs { int benchEvolCrabe(Game& g, Renderer& r, const std::string& out); }
+namespace wfs::ecrans { int benchEvolVoiture(Game& g, Renderer& r, const std::string& out); }   // Évol, WFS-601 (ANO-319) : WFS_BANC=evol-voiture   // Évol (ANO-318) : WFS_BANC=evol-crabe
 #include "../game/chocs_banc.h"   // WFS-256 (accroche) : WFS_BANC=chocs
 #include "../game/virages_banc.h"   // WFS-295 (accroche) : WFS_BANC=virages
 namespace wfs { int benchRoutesSols(Game& g, Renderer& r, const std::string& out, const std::string& racine); }   // WFS-594 (accroche) : WFS_BANC=routes-sols (src/render/route_sols_banc.cpp)
@@ -256,6 +257,7 @@ int main(int argc, char** argv) {
     if (banc == "chocs") { const int e = benchChocs(g, r, out); finir(); return e > 0 ? 3 : 0; }   // WFS-256 (accroche) : chocs avec le décor, captures chocs-*
     if (banc == "sol") { const int e = benchSol(g, r, out, g_root); finir(); return e > 0 ? 3 : 0; }   // WFS-391 (accroche) : conduite au bas-côté et sur la neige, captures sol-*
     if (banc == "virages") { const int e = benchVirages(g, r, out); finir(); return e > 0 ? 3 : 0; }   // WFS-295 (accroche) : direction dans les virages, captures virages-*
+    if (banc == "evol-voiture") { const int e = ecrans::benchEvolVoiture(g, r, out); finir(); return e > 0 ? 3 : 0; }   // Évol, WFS-601 : voiture du garage = voiture de la course
     if (banc == "evol-crabe") { const int e = benchEvolCrabe(g, r, out); finir(); return e > 0 ? 3 : 0; }   // Évol (ANO-318) : glissière, avant / après
     if (banc == "conduite") { const int e = benchConduite(g, r, out); finir(); return e > 0 ? 3 : 0; }   // WFS-241 (accroche) : banc de conduite, captures conduite-*
     if (banc == "ombres") { benchOmbres(g, r, out); return finir(); }   // WFS-227 (accroche) : ombres du soleil, travelling

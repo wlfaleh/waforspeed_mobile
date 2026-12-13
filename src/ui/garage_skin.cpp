@@ -202,9 +202,14 @@ void SkinGarage::quitter(Renderer& r, const GameView& g, bool reposer) {
     fenetre_ = false;
     if (!pose_) return;
     pose_ = false;
-    r.vk().waitIdle();
-    vehicule_skin::liberer(r);
-    if (!reposer || !g.modele || !g.car) return;
+    // WFS-601 (ANO-319, agent evol) : « Choisir » : Game::setCar a déjà posé la skin de la course sur la voiture du joueur (elle passe
+    // avant onEcran) : la rendre ici laissait la voiture nue en course (couleur unie sous le Camouflage). On ne rend que l'aperçu du garage.
+    static const bool avant601 = std::getenv("WFS_AVANT_601") != nullptr;   // banc seulement : comportement d'avant (captures avant / après)
+    if (avant601) { r.vk().waitIdle(); vehicule_skin::liberer(r); if (!reposer || !g.modele || !g.car) return; }
+    else if (g.modele) for (uint32_t i = 0; i < g.modele->mats.size(); i++) if (vehicule_skin::materiau(*g.modele, i)) return;
+    if (!avant601) { r.vk().waitIdle(); vehicule_skin::liberer(r); }
+    (void)reposer;   // WFS-601 : toujours reposer l'habillage de la course (le choix de Game::setCar a pu être rendu ci-dessus)
+    if (!g.modele || !g.car) return;
     // même choix que Game::setCar (WFS-492, WFS-495) : skin possédée de la voiture de la course ; bancs : WFS_SKIN, WFS_AUTOCOLLANTS
     const char* sk = std::getenv("WFS_SKIN") ? std::getenv("WFS_SKIN") : sauvegarde().actif() ? perso::aspectCourse(sauvegarde(), g.car->id).skin : "";
     const char* ac = std::getenv("WFS_AUTOCOLLANTS");

@@ -92,14 +92,34 @@ void Game::setCar(const char* carId) {
         r_->finitionJoueur(sauvegarde().actif() ? vehicule_finitions::depuisId(perso::aspectCourse(sauvegarde(), carDef_->id).finition) : 0);
     if (const PeintureDef* e = std::getenv("WFS_PEINTURE2") ? peintureDef(std::getenv("WFS_PEINTURE2")) : nullptr) paint2_ = vehicule_peinture2::code(e->hex);   // WFS-488 : bancs (mesure RC-E18-03)
     loadCarModel(*r_, std::string(carDef_->file), car_);
-    {   // WFS-492 (accroche) : skin possédée de cette voiture (une seule texture d'habillage en mémoire) ; bancs : WFS_SKIN=<id>
-        const char* sk = std::getenv("WFS_SKIN") ? std::getenv("WFS_SKIN") : sauvegarde().actif() ? perso::aspectCourse(sauvegarde(), carDef_->id).skin : "";
-        const char* ac = std::getenv("WFS_AUTOCOLLANTS");   // WFS-495 (accroche) : autocollants cuits par-dessus (bancs) ; WFS-496 (accroche) : sinon ceux de l'atelier
-        vehicule_skin::poser(*r_, car_, carDef_->id, sk, ac ? std::string(ac) : ecrans::atelier::calquesCourse(carDef_->id));
-    }
+    habillerJoueur(false);   // WFS-492 (accroche) : skin possédée de cette voiture (une seule texture d'habillage en mémoire)
     plaque_joueur::voiturePreparee(*r_, carDef_->id);   // WFS-483 (accroche) : porte-plaques et texte, avant la course
     player_.reset(*carDef_);
     camInit_ = false;
+}
+
+// WFS-492, WFS-495, WFS-496 (accroches) ; WFS-601 (agent evol) : habillage (skin + autocollants) de la voiture du joueur pour la
+// course, même choix partout : skin possédée de la sauvegarde (bancs : WFS_SKIN=<id>), autocollants de l'atelier (bancs :
+// WFS_AUTOCOLLANTS). seulementSiAbsent : ne recharge rien si cet habillage est déjà posé sur car_ (entrée en course).
+// Rend vrai si la texture a été (re)posée. Hors course seulement (attente du GPU).
+bool Game::habillerJoueur(bool seulementSiAbsent) {
+    if (!r_ || !car_.ok || !carDef_) return false;
+    const char* sk = std::getenv("WFS_SKIN") ? std::getenv("WFS_SKIN") : sauvegarde().actif() ? perso::aspectCourse(sauvegarde(), carDef_->id).skin : "";
+    if (!sk) sk = "";
+    const char* ac = std::getenv("WFS_AUTOCOLLANTS");
+    const std::string calques = ac ? std::string(ac) : ecrans::atelier::calquesCourse(carDef_->id);
+    if (seulementSiAbsent) {
+        bool surLeJoueur = false;   // la texture posée habille-t-elle car_ (et pas le modèle du garage, de l'atelier ou du salon) ?
+        for (uint32_t i = 0; i < car_.mats.size() && !surLeJoueur; i++) surLeJoueur = vehicule_skin::materiau(car_, i) != nullptr;
+        const vehicule_skin::Etat e = vehicule_skin::etat();
+        const bool rienAPoser = vehicule_skin::depuisId(sk) == vehicule_skin::AUCUNE && calques.empty();
+        const bool bonne = surLeJoueur && e.voiture == carDef_->id && (calques.empty() ? e.id == sk && e.skin != vehicule_skin::CUIT : e.skin == vehicule_skin::CUIT);
+        if (bonne || (rienAPoser && !surLeJoueur)) return false;
+        WFS_LOG("WFS-601 : entrée en course : habillage de %s à reposer (posé : %s/%s, voulu : %s%s)", carDef_->id, e.voiture.empty() ? "aucune" : e.voiture.c_str(),
+                e.id.empty() ? "aucune" : e.id.c_str(), *sk ? sk : "aucune", calques.empty() ? "" : " + autocollants");
+        r_->vk().waitIdle();   // l'ancienne texture peut être lue par une image en vol
+    }
+    return vehicule_skin::poser(*r_, car_, carDef_->id, sk, calques);
 }
 
 void Game::shutdown() {
@@ -498,6 +518,10 @@ void Game::appliquerEcran() {
     lacherCommandes();
     WFS_LOG("Écran : %s → %s", nomEcran(ancien), nomEcran(ecran_));
     for (auto& s : systems_) s->onEcran(ancien, ecran_, view_);
+    // WFS-601 (ANO-319, agent evol) : la voiture conduite est toujours habillée comme au garage, quel que soit le chemin suivi
+    // (garage, atelier, salon, menu) : un écran qui a rendu la texture d'habillage après Game::setCar ne laisse plus une voiture nue
+    static const bool avant601 = std::getenv("WFS_AVANT_601") != nullptr;   // banc seulement : comportement d'avant (captures avant / après)
+    if (ecran_ == Ecran::Course && !avant601) habillerJoueur(true);
 }
 
 // toutes les commandes de conduite relâchées (web : for (const k in input) input[k] = false)

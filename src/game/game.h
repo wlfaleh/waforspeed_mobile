@@ -107,6 +107,7 @@ private:
     bool demandeEcran_ = false;
     std::string voitureDemandee_; vec3 peintureDemandee_{};   // WFS-11 : choix du garage (GameView::choisirVoiture)
     void appliquerEcran();
+    bool habillerJoueur(bool seulementSiAbsent);   // WFS-601 : skin et autocollants de la voiture du joueur (Game::setCar, entrée en course)
     void changerCarte();   // WFS-41 / WFS-74 : demande de l'écran Terrain (Game::demandes)
     void lacherCommandes();
     // systèmes enfichables (WFS-30, voir src/core/system.h)

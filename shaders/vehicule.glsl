@@ -359,10 +359,14 @@ vec3 habillage(vec3 peinture, int skin) {
     return mix(mix(peinture, a, c.r), b, c.g);
 }
 // vitres (F_GLASS)
-void vitre(inout vec3 col, inout float alpha, vec3 albedo, vec3 skyAmb, vec3 R, vec3 sun, float NoV, float NoH, float NoL) {
+// WFS-601 (agent evol) : le reflet vient de l'environnement de la pièce (env : sonde IBL de la course, sinon ciel, comme la
+// peinture) au lieu du seul ciel analytique, et il s'AJOUTE à ce qu'on voit au travers : avant, il était multiplié par l'opacité
+// (mélange alpha), si bien qu'une lunette vue de dessus (Fresnel ≈ 5 %) ne renvoyait presque rien et passait pour un trou ouvert
+// (ANO-319). Division par alpha : après le mélange (alpha × col), le reflet garde sa pleine valeur (verre réel : reflet + transmis).
+void vitre(inout vec3 col, inout float alpha, vec3 albedo, vec3 skyAmb, vec3 env, vec3 sun, float NoV, float NoH, float NoL) {
     float Fg = 0.04 + 0.96 * pow(1.0 - NoV, 5.0);
-    col = albedo * 0.08 * skyAmb + min(skyColor(R) * F.misc.z * Fg + D_GGX(NoH, 0.0004) * 0.25 * sun * NoL, vec3(SPEC_MAX));   // WFS-100 RG-02
     alpha = clamp(0.55 + Fg, 0.0, 1.0);
+    col = albedo * 0.08 * skyAmb + min(env * Fg + D_GGX(NoH, 0.0004) * 0.25 * sun * NoL, vec3(SPEC_MAX)) / alpha;   // WFS-100 RG-02
 }
 // WFS-134 (RG-07, ANO-60) : fantôme du record ; bloc F_FANTOME de main
 vec4 fantome(vec3 col, float alpha) {

@@ -299,7 +299,7 @@ void main() {
     }
     float alpha = base.a * detailK;   // pièce transparente plus fine qu'un pixel : couverture partielle (WFS-42)
     if ((flags & F_GLASS) != 0u) {
-        vitre(col, alpha, albedo, skyAmb, R, sun, NoV, NoH, NoL);
+        vitre(col, alpha, albedo, skyAmb, env, sun, NoV, NoH, NoL);   // WFS-601 : reflet de l'environnement
     }
     col += pc.emissive.rgb * (((flags & F_EMTEX) != 0u) ? base.rgb : vec3(1.0)) * F.iblB.w;   // WFS-134 : émission × texture ; WFS-151 (RG-06)
     // WFS-134 (RG-05) : jantes et pneus jamais noyés dans le noir (ambiante minimale 0,08)
