@@ -27,7 +27,9 @@ vec3 cielPhysique(vec3 d) {
     vec3 teinte = mix(F.skyHorizon.rgb, F.skyTop.rgb, pow(clamp(h, 0.0, 1.0), 0.45));
     teinte /= max(dot(teinte, vec3(0.2126729, 0.7151522, 0.0721750)), 1e-6);
     // WFS-208 : ciel du jour (CIE) + ciel uniforme du crépuscule ou de la nuit (fondu au coucher : les deux à la fois)
-    float L = F.cielP.x * cieF(acos(clamp(dot(d, s), -1.0, 1.0))) * ciePhi(max(h, 0.0)) + F.cielP.y;
+    // Évol : la nuit, cielP.x ≤ 0 porte le voile des villes (−(horizon / zénith − 1)), plus clair vers l'horizon (src/render/ciel_nuit.h, profil)
+    float u = 1.0 - clamp(h, 0.0, 1.0), u2 = u * u;
+    float L = max(F.cielP.x, 0.0) * cieF(acos(clamp(dot(d, s), -1.0, 1.0))) * ciePhi(max(h, 0.0)) + F.cielP.y * (1.0 + max(-F.cielP.x, 0.0) * u2 * u2 * u);
     vec3 col = mix(teinte * L, F.groundCol.rgb, smoothstep(0.0, -0.25, h));
     if (F.nuitA.w < 0.5 && dot(d, s) > COS_RAYON_SOLEIL) {
         float eclaire = 1.0;

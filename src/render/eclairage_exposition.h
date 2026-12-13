@@ -36,6 +36,11 @@ constexpr double SEUIL_NUIT = 0.08, PUISSANCE_NUIT = 0.45;
 inline double basseLumiereNuit(double Y) { return Y >= SEUIL_NUIT || Y <= 0 ? Y : SEUIL_NUIT * std::pow(Y / SEUIL_NUIT, PUISSANCE_NUIT); }
 // adaptation locale (RG-03) : sous EV 3, les lumières artificielles gardent l'exposition d'une rue éclairée (eclairage_physique.cpp)
 constexpr double EV_LUMIERES_MIN = 3.0;
+// Évol (ANO-308) : part de l'adaptation due aux feux de croisement du joueur la nuit, en éclairement incident équivalent (lx) : la
+// chaussée devant la voiture (5 à 20 lx sous les feux de croisement à 20-40 m, ECE R112) remplit le bas du champ de vision ; luminance
+// d'adaptation de la conduite de nuit hors agglomération ≈ 0,1 à 0,5 cd/m² (CIE 191:2010, domaine mésopique). 1 lx → EV −0,9 avec
+// la pleine lune seule (au lieu de −2,9 ; essai à 1,5 lx : Corniche trop sombre) ; rue éclairée (≥ 20 lx) : presque rien ne change
+constexpr double E_PHARES_ADAPTATION = 1.0;
 // lampadaire routier : éclairement horizontal sous la lampe 15 lx (classe P1 de l'EN 13201-2:2015, valeur moyenne [à vérifier])
 constexpr double E_LAMPE_SOL = 15.0;
 // éclairement horizontal à d mètres du pied d'une lampe ponctuelle de hauteur h (cosinus d'incidence : décroissance en 1/d³)

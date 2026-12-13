@@ -15,6 +15,8 @@
 #include "../game/sauvegarde.h"   // WFS-208 : moment de la dernière course (après un redémarrage)
 #include "../game/trace_cartes.h"
 #include "atmosphere_brume.h"   // WFS-381
+#include "ciel_nuit.h"   // Évol : voile lumineux des villes
+#include "../world/meteo.h"
 #include "../game/track.h"
 #include "../ui/ecrans/reglages.h"
 #include "eclairage.h"   // lampadaires (hauteur de la tête)
@@ -69,7 +71,7 @@ struct Etat_ {
     bool nuitEstimee = false;   // WFS-328 : image précédente exposée sur l'estimation de nuit (sans sonde locale)
     double hCache = -1000, kCache = 0;
     // ciel (pour la sonde du ciel calculée sur le CPU)
-    struct Ciel { bool nuit = false; double K = 0, Lnuit = 0; vec3 haut{}, horizon{}, sol{}, brume{}, soleil{}; } ciel;
+    struct Ciel { bool nuit = false; double K = 0, Lnuit = 0, voile = 1; vec3 haut{}, horizon{}, sol{}, brume{}, soleil{}; } ciel;
     float signatureCiel[16]{}; bool cielAFaire = true;
     // sondes
     Sonde A, B, sondeCiel; double w = 1;
@@ -151,7 +153,7 @@ vec3 cielCpu(const Etat_::Ciel& c, const vec3& d) {
     vec3 teinte = lerp(c.horizon, c.haut, tt);
     const double y = std::max(0.2126729 * teinte.x + 0.7151522 * teinte.y + 0.0721750 * teinte.z, 1e-6);
     teinte = teinte * (float)(1.0 / y);
-    double L = c.Lnuit;
+    double L = c.Lnuit * ciel_nuit::profil(c.voile, h);   // Évol : voile des villes, plus clair vers l'horizon
     if (!c.nuit) { const double dd[3] = {d.x, d.y, d.z}, s[3] = {c.soleil.x, c.soleil.y, c.soleil.z}; L = c.K * cieF(std::acos(std::clamp(dd[0] * s[0] + dd[1] * s[1] + dd[2] * s[2], -1.0, 1.0))) * ciePhi(std::acos(std::clamp(h, 0.0, 1.0))); }
     auto lisse = [](double a, double b, double x) { const double t = std::clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3 - 2 * t); };
     vec3 col = lerp(teinte * (float)L, c.sol, (float)lisse(0.0, -0.25, h));
@@ -551,7 +553,12 @@ void physique(FrameParams& fp, bool dediee, const GameView& gv) {
     const double Ecrep = atmosphere::eclairementCrepuscule(std::min(h, 0.0)) * eclairementCielDiffus(0.001) * (E_CIEL_CLAIR_MIDI / E_CIEL_PLEIN_MIDI) / 750.0;
     const double Ed = lune ? E_NUIT_SANS_LUNE : wj * eclairementCielDiffus(hj) + (1 - wj) * Ecrep;
     if (std::fabs(hj - g.hCache) > 1e-4) { g.hCache = hj; g.kCache = cieFacteur(hj); }
-    const double K = lune ? 0 : g.kCache * wj, Lnuit = lune ? E_NUIT_SANS_LUNE / PI_L : (1 - wj) * Ecrep / PI_L;
+    // Évol : voile lumineux des villes (ciel_nuit.h) : la nuit, le ciel au-dessus de la Ville, de la Corniche et du circuit éclairé
+    // n'est plus celui d'une nuit sans ville ; luminance du zénith et rapport horizon / zénith de la carte (ciel couvert sous la pluie)
+    static const bool evolNuit = [] { const char* e = std::getenv("WFS_EVOL_NUIT"); return !(e && e[0] == '0'); }();   // banc : WFS_EVOL_NUIT=0 (avant)
+    const ciel_nuit::Voile voile = lune && evolNuit ? ciel_nuit::voile(gv.map ? gv.map->id : nullptr, meteo::pluieActive(gv.map ? gv.map->id : nullptr, nuit)) : ciel_nuit::Voile{};
+    const double K = lune ? 0 : g.kCache * wj, Lnuit = lune ? std::max(E_NUIT_SANS_LUNE / PI_L, voile.zenith) : (1 - wj) * Ecrep / PI_L;
+    const double rapportVoile = lune && voile.zenith > 0 ? voile.horizon : 1.0;
     // ---- RG-02 : exposition (mesure sur les sondes, bornée par moment, adaptation de l'œil)
     g.avant = normalize(vec3{-fp.view.at(2, 0), -fp.view.at(2, 1), -fp.view.at(2, 2)});
     // WFS-328 (ANO-177, RG-01) : avant la première sonde locale d'une scène, la mesure lisait la sonde du ciel : celle de la scène
@@ -574,6 +581,10 @@ void physique(FrameParams& fp, bool dediee, const GameView& gv) {
     double evMinLu = evMin;
     if (lune) {
         g.eRecu = E * std::max(std::sin(h * PI_L / 180.0), 0.0) + Ed + eclairementLampes(gv, point);
+        // Évol (ANO-308, « fausse nuit grise » de la Campagne) : l'œil du conducteur s'adapte aussi à la route éclairée par ses
+        // propres phares, qui remplit le bas du champ de vision ; sans elle, l'exposition du clair de lune (EV −2,9) rendait le
+        // paysage aussi clair que la tache des phares (nuit « américaine » grise, sans faisceau visible)
+        if (fp.feux && !dediee && evolNuit) g.eRecu += lumiere::E_PHARES_ADAPTATION;
         // WFS-356 (RG-01, ANO-202) : dans la Ville, éclairée partout, l'exposition reste celle d'une rue éclairée (EV 3 à 5) ; avant,
         // 1,57 lx de lampadaires au départ donnaient EV 2,27 pendant tout le décompte (façades en blocs blancs) : partRueNuit
         const double w = partRueNuit(g.eRecu, !g.releverNuit);
@@ -602,6 +613,14 @@ void physique(FrameParams& fp, bool dediee, const GameView& gv) {
     // ---- ciel, sol, brouillard (cd/m²)
     // WFS-207 (RG-02) : de jour, teintes du ciel tirées de l'atmosphère (zénith, horizon) ; la nuit, celles de la carte (lot 2)
     auto teinte = [](const double c[3]) { const double y = std::max(luminanceRgb(c), 1e-12); return vec3{(float)(c[0] / y), (float)(c[1] / y), (float)(c[2] / y)}; };
+    // Évol : teinte du voile (lumière des rues) ; la luminance de fp.skyTop / skyHorizon est gardée (ambiance des reflets inchangée)
+    if (lune && voile.tZenith > 0) {
+        double cz[3], ch[3]; couleurTemperature(voile.tZenith, cz); couleurTemperature(voile.tHorizon, ch);
+        const double lz[3] = {fp.skyTop.x, fp.skyTop.y, fp.skyTop.z}, lh[3] = {fp.skyHorizon.x, fp.skyHorizon.y, fp.skyHorizon.z};
+        const float yz = (float)luminanceRgb(lz), yh = (float)luminanceRgb(lh);
+        fp.skyTop = vec3{(float)cz[0], (float)cz[1], (float)cz[2]} * yz;
+        fp.skyHorizon = vec3{(float)ch[0], (float)ch[1], (float)ch[2]} * yh;
+    }
     const vec3 haut0 = nuit ? fp.skyTop : teinte(A.zenith), horizon0 = nuit ? fp.skyHorizon : teinte(A.horizon);
     const double Esol = E * std::max(std::sin(h * PI_L / 180.0), 0.0) + Ed;
     const vec3 sol = fp.ground * (float)(Esol / PI_L);   // couleur du sol du ciel = albédo
@@ -625,10 +644,18 @@ void physique(FrameParams& fp, bool dediee, const GameView& gv) {
             default: break;
             }
         }
-    } else brume = fp.fogColor * (float)(facteur / k);   // nuit : lumière des villes diffusée (intensité artistique, RG-06)
+    } else {
+        brume = fp.fogColor * (float)(facteur / k);   // nuit : lumière des villes diffusée (intensité artistique, RG-06)
+        // Évol : brume de la même teinte que le voile de l'horizon (lumière des rues), luminance gardée : pas de bande violette
+        if (lune && voile.brumeTeintee) {
+            const double b3[3] = {brume.x, brume.y, brume.z}, h3[3] = {horizon0.x, horizon0.y, horizon0.z};
+            const double yb = luminanceRgb(b3), yh = std::max(luminanceRgb(h3), 1e-12);
+            brume = horizon0 * (float)(yb / yh);
+        }
+    }
     // sonde du ciel (CPU) quand le ciel change
-    Etat_::Ciel c{nuit, K, Lnuit, haut0, horizon0, sol, brume, s};
-    const float sig[16] = {(float)K, (float)Lnuit, haut0.x, haut0.y, haut0.z, horizon0.x, horizon0.y, horizon0.z, sol.x, sol.y, sol.z, brume.x, brume.y, brume.z, s.x, s.y + s.z};
+    Etat_::Ciel c{nuit, K, Lnuit, rapportVoile, haut0, horizon0, sol, brume, s};
+    const float sig[16] = {(float)(K + rapportVoile * 1e-3), (float)Lnuit, haut0.x, haut0.y, haut0.z, horizon0.x, horizon0.y, horizon0.z, sol.x, sol.y, sol.z, brume.x, brume.y, brume.z, s.x, s.y + s.z};
     if (g.cielAFaire || std::memcmp(sig, g.signatureCiel, sizeof sig) != 0) { std::memcpy(g.signatureCiel, sig, sizeof sig); g.ciel = c; g.cielAFaire = true; }
     // ---- fp pré-exposé (RG-01, RG-04, RG-06)
     fp.sunDir = s; fp.sunIntensity = (float)(E * k); fp.sunColor = couleur;
@@ -648,7 +675,8 @@ void physique(FrameParams& fp, bool dediee, const GameView& gv) {
         }
     }
     g.k = k; g.facteur = facteur;
-    g.cielP = {(float)(K * k), (float)(Lnuit * k), (float)std::min(E / angleSolideSoleil() * k, 60000.0), lune ? (float)atmosphere::rad(astre.phase) : (g.forc.actif && g.forc.sansNuages ? 0.f : (float)couvertureNuages(gv))};   // WFS-208 : w = phase de la lune, ou couverture nuageuse de jour   // WFS-207 : w = angle de phase de la lune
+    // Évol : la nuit (K = 0), cielP.x < 0 porte le voile des villes : −(rapport horizon / zénith − 1) (eclairage_ciel.glsl)
+    g.cielP = {lune ? (float)-(rapportVoile - 1.0) : (float)(K * k), (float)(Lnuit * k), (float)std::min(E / angleSolideSoleil() * k, 60000.0), lune ? (float)atmosphere::rad(astre.phase) : (g.forc.actif && g.forc.sansNuages ? 0.f : (float)couvertureNuages(gv))};   // WFS-208 : w = phase de la lune, ou couverture nuageuse de jour   // WFS-207 : w = angle de phase de la lune
     // ---- RG-03 / ST-4 : sondes locales
     const int niveau = qualite::niveauAffiche(ecrans::reglages().qualite);
     double esp = espacement(niveau);

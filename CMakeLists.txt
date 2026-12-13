@@ -278,6 +278,8 @@ else()
   add_executable(test_conduite tests/test_conduite.cpp src/game/trace_cartes.cpp src/game/duel.cpp src/game/traffic.cpp src/game/track.cpp src/game/player.cpp src/game/sauvegarde.cpp src/game/personnalisation.cpp src/game/boutique.cpp src/game/profil.cpp src/core/jobs.cpp)   # WFS-241 : banc de conduite sans GPU (fiches, 6 virages, RG-07, déterminisme)
   add_executable(test_evol_glissiere tests/test_evol_glissiere.cpp src/game/trace_cartes.cpp src/game/duel.cpp src/game/traffic.cpp src/game/track.cpp src/game/player.cpp src/game/sauvegarde.cpp src/game/personnalisation.cpp src/game/boutique.cpp src/game/profil.cpp src/core/jobs.cpp)   # Évol (ANO-318) : pas de crabe contre la glissière
   target_link_libraries(test_evol_glissiere Threads::Threads)
+  add_executable(test_evol_ciel_nuit tests/test_evol_ciel_nuit.cpp)   # Évol (ANO-308) : voile lumineux du ciel de nuit des villes
+  target_compile_definitions(test_evol_ciel_nuit PRIVATE WFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
   add_executable(test_evol_baisse tests/test_evol_baisse.cpp)   # Évol (ANO-310) : le moteur s'efface sous un choc
   add_executable(test_sons_conduite tests/test_sons_conduite.cpp src/audio/engine_synth.cpp)   # WFS-255 : sons et vibrations liés aux forces
   add_executable(test_audio_lieux tests/test_audio_lieux.cpp src/audio/ambiance_lieux.cpp src/game/track.cpp src/game/player.cpp)   # WFS-261 : son des lieux

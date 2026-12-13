@@ -49,3 +49,30 @@
   « construction 1170 (ea15b6c) »), copié localement dans `apk-evol/WaForSpeed-evol.apk` (non commité),
   SHA-256 52221403eb80abcdc58888c8b9913a08f83614d668829aca377a45724d9593c5.
 - 161 tests CPU verts en local avant le lancement.
+
+### 2026-12-13 02:16:01 — 5. Fluidité : reprise des travaux de performance WFS-611 à 615 (agent evol, chantier fluidité et nuit)
+- Constat : ces 5 tickets (faits par le lead dev sur `feature/waforspeed-611` à `615`, bloqués côté `main`) n'étaient pas dans `evol`.
+  Fusion de `feature/waforspeed-615` (qui contient 612, 613, 614 et la reprise de 611) dans `evol`, sans conflit (commit 08c55ed6) :
+  shader de scène spécialisé par famille d'objets (route ≈ 7 400 instructions SPIR-V, décor ≈ 4 000 au lieu de ≈ 20 000), écran
+  en 120 Hz quand il le permet (une image de 20 ms s'affiche à 40 img/s au lieu de 30), halo de la passe finale à demi-définition,
+  lumières de nuit limitées par tuile d'écran, agrandissement net (Catmull-Rom borné) quand la scène est rendue à 45 %, interrupteurs
+  de diagnostic du banc du téléphone.
+- Mesures déjà faites par le lead dev (journal de `feature/waforspeed-615`) : téléphone S21 FE, Ville Basse 45 % : nuit 62 → 42,5 ms,
+  jour 24,1 ms ; banc PC : passe finale 54,6 → 22,9 ms ; images identiques au pixel près (familles, tuiles).
+- Vérifié ici : compilation complète, 166 tests CPU (test_familles_pipeline, test_halo_reduit, test_tuiles_lumieres,
+  test_agrandissement_net compris) ; test_audio_chocs n'échoue que sur sa mesure de temps quand la machine est chargée (vert seul).
+
+### 2026-12-13 02:16:01 — 6. Image de nuit : ciel des villes et vraie nuit à la campagne (ANO-308) (agent evol)
+- Ciel : la nuit, le ciel valait partout celui d'une nuit sans ville (0,000 6 cd/m²) : aplat noir au-dessus de la Ville.
+  Nouveau `src/render/ciel_nuit.h` : voile lumineux des villes (Falchi 2016, Kyba 2011) ; Ville sous la pluie (ciel couvert) :
+  0,11 cd/m² au zénith, 2,5 fois plus à l'horizon, teinte chaude des rues ; Corniche : 2,7 mcd/m², 6 fois plus à l'horizon ;
+  circuit éclairé : 6,8 mcd/m², blanc. Même profil dans le ciel du GPU (`eclairage_ciel.glsl`, cielP.x < 0 la nuit) et dans la sonde
+  du ciel du processeur ; luminance de skyTop / skyHorizon gardée (reflets inchangés). Ville : brume lointaine de la même teinte.
+- Campagne (« fausse nuit grise ») : l'exposition suivait le seul clair de lune (EV −2,9) : paysage aussi clair que la tache des
+  phares, voiture grise, aucun faisceau. L'œil du conducteur s'adapte aussi à la route sous ses phares : +1 lx d'éclairement
+  équivalent (`E_PHARES_ADAPTATION`, CIE 191) → EV ≈ −0,9 ; rue éclairée (≥ 20 lx) : presque rien ne change.
+- Vérifié : nouveau test `test_evol_ciel_nuit` ; captures du banc `WFS_BANC=perf WFS_MOMENT=nuit` (dernière image) avant
+  (`WFS_EVOL_NUIT=0`) / après, regardées : `qa/evol/nuit-*-avant-apres.jpg` (haut : avant, bas : après). Ville : ciel brun-orangé
+  derrière les immeubles (ciel 5 → 16 /255), silhouettes lisibles ; Campagne : route sous les phares, paysage sombre et bleuté, voiture
+  bleue (route hors phares 62 → 29 /255) ; Corniche : dégradé vers l'horizon, un peu plus sombre ; circuit : ciel gris sombre éclairé.
+  Essais retirés : teinte chaude à la Corniche (toute la côte virait à l'orange), 1,5 lx de phares (Corniche trop sombre).
