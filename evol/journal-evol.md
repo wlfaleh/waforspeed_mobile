@@ -42,3 +42,10 @@
 - Vérifié : test_systems, test_regard_cockpit, test_fluidite_reference verts ; captures avant / après (pouce à 60 %, GT5, Corniche,
   0,5 s après le coup de volant) dans `qa/evol/pivot-avant-apres-*.jpg` (gauche : avant, droite : après) : cap +29,8° → +23,8°,
   voiture moins tournée dans l'image.
+
+### 2026-12-13 01:24:38 — APK de evol (agent evol)
+- CI `build.yml` lancée à la main sur `evol` (commit ea15b6c2, synchronisée avec main) : **run n° 1170 (id 49044955880) vert**
+  (compilation, tests, banc texte, parcours menu1-2400, endurance, APK). APK dans la Release `apercu-evol` (WaForSpeed.apk,
+  « construction 1170 (ea15b6c) »), copié localement dans `apk-evol/WaForSpeed-evol.apk` (non commité),
+  SHA-256 52221403eb80abcdc58888c8b9913a08f83614d668829aca377a45724d9593c5.
+- 161 tests CPU verts en local avant le lancement.
