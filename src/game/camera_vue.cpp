@@ -136,7 +136,10 @@ static bool cameraVueBase(Track& track, const Player& pl, const CarDef& car, con
             double cible = hdT, c0 = g_suivi.hdT0;
             cible = g_suivi.camHd + std::atan2(std::sin(cible - g_suivi.camHd), std::cos(cible - g_suivi.camHd));
             c0 = cible - std::atan2(std::sin(cible - c0), std::cos(cible - c0));
-            suivreExact(g_suivi.camHd, c0, cible, 3.4, fdt);
+            // Évol (ANO-318, skill camera-systems) : 3,4 → 5,5 /s. Avec 3,4, la caméra restait 15 à 18° derrière le cap d'une
+            // voiture qui tourne vite : la caisse paraissait tournée en travers de sa route (« elle avance en crabe »). Retard
+            // ramené à ≈ 0,18 s : la voiture pivote encore un peu dans l'image, mais l'écart cap / caméra baisse d'environ 40 %.
+            suivreExact(g_suivi.camHd, c0, cible, 5.5, fdt);
             g_suivi.hdT0 = c0;
         }
         // WFS-293 (RG-11) : accélération tirée de la vitesse lissée (filtre exact de 0,3 s) au lieu de l'accélération du dernier pas :

@@ -35,3 +35,10 @@
   Vraie solution à mener : revenir à la conduite dans le monde (WFS-241) une fois réglée, ou régler l'ancien modèle et ses aides
   ensemble (chantier à part).
 - Vérifié : 12 tests de conduite, police, trafic et pilotes verts ; banc evol-crabe (captures avant / après).
+
+### 2026-12-13 00:18:48 — 4. Caméra de poursuite qui suit mieux le cap (agent evol)
+- Skill camera-systems. `camera_vue.cpp` : suivi du cap 3,4 → 5,5 /s. Avec 3,4, la caméra restait 15 à 18° derrière une voiture
+  qui tourne vite : la caisse paraissait en travers de sa route (le « crabe » vu sur la vidéo). Retard ≈ 0,18 s au lieu de 0,29 s.
+- Vérifié : test_systems, test_regard_cockpit, test_fluidite_reference verts ; captures avant / après (pouce à 60 %, GT5, Corniche,
+  0,5 s après le coup de volant) dans `qa/evol/pivot-avant-apres-*.jpg` (gauche : avant, droite : après) : cap +29,8° → +23,8°,
+  voiture moins tournée dans l'image.
