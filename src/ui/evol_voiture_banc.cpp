@@ -62,7 +62,7 @@ int benchEvolVoiture(Game& g, Renderer& r, const std::string& out) {
     // la texture d'habillage posée habille-t-elle la voiture de la COURSE (et c'est bien la skin voulue) ?
     auto skinCourse = [&](const char* car, const char* skin) {
         const vehicule_skin::Etat e = vehicule_skin::etat();
-        if (!*skin) return e.skin == vehicule_skin::AUCUNE || e.voiture != car;
+        if (!*skin) return e.skin == vehicule_skin::AUCUNE;
         return e.voiture == car && e.id == skin && e.textures == 1;
     };
     // possession : voiture, skin et peinture (comme après un achat), choix gardés dans la sauvegarde
@@ -89,6 +89,7 @@ int benchEvolVoiture(Game& g, Renderer& r, const std::string& out) {
         if (centreRouler(x, y)) toucher(x, y); else verifier(false, nom + " : « Rouler » absent");
         for (int i = 0; i < 120 && g.ecran() != Ecran::Course; i++) image();
         verifier(g.ecran() == Ecran::Course, nom + " : en course");
+        if (g.ecran() != Ecran::Course) { g.allerA(Ecran::Course); images(10); }   // reprise après un écart (la suite reste contrôlée)
         g.setAutopilot(true); g.camMode = 0; images(240);
         verifier(skinCourse(car, skin), nom + " : skin de la course = skin du garage (" + std::string(*skin ? skin : "aucune") + "), posée : " + etatSkin());
         if (!photos) { g.setAutopilot(false); return; }
@@ -110,7 +111,7 @@ int benchEvolVoiture(Game& g, Renderer& r, const std::string& out) {
                           {"p208", "rallye", "rouge", "jour"}, {"golf", "drifttokyo", "blanc", "jour"}, {"m4", "", "jaune", "jour"}};
     const bool rapide = std::getenv("WFS_EVOL_VOITURE_RAPIDE") != nullptr;   // essai local : GT5 de jour seulement
     for (const Cas& c : PHOTOS) {
-        if (rapide && &c != &PHOTOS[0]) break;
+        if ((rapide && &c != &PHOTOS[0]) || std::getenv("WFS_EVOL_VOITURE_17")) break;   // WFS_EVOL_VOITURE_17 : contrôle des 17 voitures seul
         posseder(c.car, c.skin, c.peinture); s.tod = c.moment;
         setenv("WFS_MOMENT", c.moment, 1);
         if (!g.init(r, c.car, "plage")) { verifier(false, std::string("chargement ") + c.car); continue; }
@@ -125,8 +126,10 @@ int benchEvolVoiture(Game& g, Renderer& r, const std::string& out) {
     posseder(CARS[0].id, "", "blanc");
     if (rapide || std::getenv("WFS_EVOL_VOITURE_SANS17")) {} else if (g.init(r, CARS[0].id, "plage")) {
         g.allerA(Ecran::Course); images(10);
-        for (int i = 0; i < CAR_COUNT; i++) {
-            const char* car = CARS[i].id;
+        const VoituresPermises& vp = voituresPermises();   // les 17 voitures du garage (sans les voitures retirées, WFS-404)
+        verifier(vp.n == 17, std::to_string(vp.n) + " voitures permises (17 attendues)");
+        for (int p = 0; p < vp.n; p++) {
+            const char* car = CARS[vp.idx[p]].id;
             std::string fichier = std::string("cars/skins/") + car + "-camouflage.etc2.ktx2";
             std::vector<uint8_t> octets;
             const char* skin = readAsset(fichier, octets) ? "camouflage" : "";

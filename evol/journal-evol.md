@@ -159,3 +159,13 @@
   vert de jour et de nuit, 208 Rallye sur rouge, Golf Drift Tokyo sur blanc, M4 jaune sans skin : garage, course de dos, 3/4
   arrière, lunette, côté) et contrôle chiffré des 17 voitures (skin posée sur la voiture de la course = skin choisie) ;
   avant : « ÉCART … posée : aucune » ; après : OK. Tests CPU (dont `test_phares_optiques`).
+- **17 voitures** (2026-12-13 05:26:46, `WFS_EVOL_VOITURE_17=1`, voitures du garage `voituresPermises()`, peinture rouge, skin
+  Camouflage pour les 7 voitures qui l'ont : golf, p208, abarth, giulia, gt86, mustang, sf90 ; sans skin pour les 10 autres) :
+  **après : 0 écart (52 contrôles OK)** ; avant (`WFS_AVANT_601=1`, arrêté après 9 voitures) : écart sur golf, p208 et abarth
+  (« posée : aucune »), c'est-à-dire chaque voiture à skin.
+- **Captures** (`qa/evol/wfs601/`, planches garage | avant | après) : GT5 Camouflage sur vert de jour et de nuit (dos, 3/4 arrière),
+  lunette et côté de la GT5 avant / après, gros plan de la lunette sans / avec le bac de coffre, 208 Rallye, Golf Drift Tokyo,
+  M4 jaune sans skin (témoin : identique avant et après).
+- **Limites** : bac de coffre = gain modeste (la lunette reste un coffre sombre, comme une vraie C7 au coffre moquetté noir) ;
+  banc sur la Corniche seulement (Duel, Course à 5 et Poursuite passent par le même `setCar` et le même filet d'entrée en course,
+  non photographiés à part) ; pas d'essai sur téléphone.
