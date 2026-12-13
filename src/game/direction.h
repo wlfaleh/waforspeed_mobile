@@ -9,6 +9,7 @@
 // braque, la consigne vient de l'inclinaison ; réétalonné (zéro = position du moment) à chaque changement d'écran, donc au
 // départ de chaque course et à chaque reprise. Flèches agrandies en dp (uniteCommandes, commandes_tactiles.h).
 #pragma once
+#include <algorithm>
 #include <cmath>
 #include "../core/math.h"
 #include "../core/system.h"
@@ -32,6 +33,17 @@ void directionLacher();             // toutes les commandes relâchées (changem
 // ---------- fonctions pures (tests/test_course.cpp) ----------
 // zone de glissement : (x − x0) / (12 % de la largeur), bornée à ±1
 inline float braquageGlisser(float x0, float x, float W) { return clampf((x - x0) / (W * 0.12f), -1.f, 1.f); }
+// Évol (ANO-318, skill input-systems « response curve ») : courbe de réponse du pouce (zone de glissement) : consigne = signe · |x|^1,5.
+// Le pouce au bout donne toujours tout le braquage, mais un petit glissement (le pouce qui bouge sans le vouloir sur un téléphone)
+// braque 2 fois moins : à 30 % du pavé, 15 % du volant au lieu de 30 %. Sur la vidéo de l'utilisateur, un petit coup de pouce
+// faisait pivoter la caisse de 30 à 45° à 50 km/h. Petite zone morte de 3 % (pouce posé, pas encore glissé).
+constexpr float COURBE_POUCE = 1.5f, ZONE_MORTE_POUCE = 0.03f;
+inline float courbePouce(float x) {
+    const float a = std::fabs(x);
+    if (a <= ZONE_MORTE_POUCE) return 0.f;
+    const float t = std::min(1.f, (a - ZONE_MORTE_POUCE) / (1.f - ZONE_MORTE_POUCE));
+    return (x > 0 ? 1.f : -1.f) * std::pow(t, COURBE_POUCE);
+}
 // flèches : (droite ? 1 : 0) − (gauche ? 1 : 0)
 inline float braquageFleches(bool gauche, bool droite) { return (droite ? 1.f : 0.f) - (gauche ? 1.f : 0.f); }
 // boutons flèches (.arrow-btn : 76 dp, 12 dp d'écart, en bas à gauche) : carrés de côté c, centrés en y,

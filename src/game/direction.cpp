@@ -135,7 +135,7 @@ float directionBraquage(float W) {
     float t = 0;
     bool doigt = false;
     if (fleches()) { t = braquageFleches(g_fl.gauche >= 0, g_fl.droite >= 0); doigt = g_fl.gauche >= 0 || g_fl.droite >= 0; }
-    else if (g_gl.id >= 0) { t = braquageGlisser(g_gl.x0, g_gl.x, W); doigt = true; }
+    else if (g_gl.id >= 0) { t = courbePouce(braquageGlisser(g_gl.x0, g_gl.x, W)); doigt = true; }   // Évol : courbe de réponse du pouce
     return doigt ? t : braquageIncline();   // WFS-108 : un doigt sur la direction l'emporte sur l'inclinaison
 }
 

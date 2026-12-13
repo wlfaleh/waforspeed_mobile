@@ -96,6 +96,7 @@ struct Player {
         // va où elle pointe. Avant : tête-à-queue seulement dessiné (spinYaw, jusqu'à 290°) pendant que la trajectoire continuait
         // tout droit : la voiture « pivotait et avançait en crabe ». Ancienne conduite (ordinateurs, Aide::Web) : inchangée.
         if (modeleMonde() && !g_avantEvol318) { monde.r += side * (0.3 + 0.9 * std::clamp(impact, 0.0, 1.0)); playerSpin = 0; }
+        else if (aide != Aide::Web && !g_avantEvol318) playerSpin = side * (1.2 + 2.4 * std::clamp(impact, 0.0, 1.0));   // ancienne conduite : 0,5 à 1,5 rad de vraie rotation
         else playerSpin = side * (3 + impact * 9);
         controlLock = aide == Aide::Web || g_avantWfs295 ? 0.6 + impact * 1.2 : 0.2 + 0.3 * std::clamp(impact, 0.0, 1.0);
     }

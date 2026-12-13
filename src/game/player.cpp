@@ -128,8 +128,13 @@ void Player::update(double dt, const DriveInput& in, Track& track, bool playing)
 
     // tête-à-queue après un accident : la voiture tourne puis se remet droite (update() du jeu web)
     controlLock = std::max(0.0, controlLock - dt);
+    // Évol (ANO-318) : voiture du joueur, la rotation du choc tourne la VRAIE caisse (heading : la voiture va où elle pointe, puis
+    // l'aide ou le joueur la redressent) au lieu d'un tête-à-queue seulement dessiné (spinYaw, jusqu'à 290°) pendant que la
+    // trajectoire continuait tout droit : la voiture « pivotait et avançait en crabe ». Ordinateurs et banc « avant » : inchangés.
+    const bool spinReel = aide != Aide::Web && !g_avantEvol318;
     if (std::abs(playerSpin) > 0.25) {
-        spinYaw += playerSpin * dt; playerSpin *= std::max(0.0, 1 - 2.4 * dt);
+        if (spinReel) heading += playerSpin * dt; else spinYaw += playerSpin * dt;
+        playerSpin *= std::max(0.0, 1 - 2.4 * dt);
         playerX += playerSpin * 0.012 * dt * std::min(1.0, speedPct * 3);
     } else { playerSpin = 0; spinYaw += (0 - spinYaw) * std::min(1.0, dt * 3); if (std::abs(spinYaw) < 0.002) spinYaw = 0; }
     spinYaw = std::atan2(std::sin(spinYaw), std::cos(spinYaw));   // ramené entre -π et π

@@ -18,3 +18,20 @@
   vitesse d'impact) ou −9 dB (accident), attaque 8 ms, tenue 0,12 s, relâche 0,45 s ; le coup sourd et le son de l'obstacle ne
   bougent pas : ils ressortent de 6 à 9 dB. Thread audio sans allocation ni verrou (demande atomique).
 - Vérifié : test `test_evol_baisse` (profondeurs, aucun clic : < 0,01 dB par échantillon, retour à −0,05 dB en 0,8 s).
+
+### 2026-12-13 00:17:00 — 3. Découverte : le jeu roule avec l'ANCIENNE conduite ; corrections dans ce modèle (agent evol)
+- `g_conduiteMonde = false` (WFS-258, repli demandé par l'utilisateur) : sur le téléphone, la voiture suit l'ancien modèle
+  « arcade » (cap compté par rapport à la route). La correction n° 1 (glissière) ne vaut que pour la conduite dans le monde,
+  gardée en réserve ; elle ne change rien sur le téléphone. Mesure dans le vrai jeu (banc `WFS_BANC=evol-crabe`, GT5, Corniche,
+  aide coupée, 57 km/h, consigne 0,6) : **cap +30° en 0,5 s, +65° en 1,1 s** (limite latérale de l'ancien modèle : Phys::grip 18 ×
+  handling ≈ 2 g, deux fois une vraie voiture) : c'est le « pivot » de la vidéo.
+- **Accident** (ancienne conduite, joueur) : la rotation du choc tourne la vraie caisse (la voiture va où elle pointe) au lieu
+  d'un tête-à-queue seulement dessiné (jusqu'à 290°) pendant que la trajectoire allait tout droit : plus de « crabe » après un choc.
+- **Courbe de réponse du pouce** (skill input-systems ; `direction.h`, `courbePouce`) : consigne = signe · |x|^1,5, zone morte
+  3 % : pouce à 10 % → 2 % de volant, 30 % → 15 %, 60 % → 45 %, au bout → 100 %. Un petit coup de pouce fait tourner 2 fois
+  moins (au-dessous de la limite d'adhérence, le lacet suit la consigne) ; le braquage maximal ne change pas.
+- Essayé puis **retiré** : limite latérale réaliste (≈ 1 g) et volant plus lent à haute vitesse : 5 tests de conduite en échec
+  (aide qui ne passe plus certains virages, pilotes des bancs, adversaires) ; l'ancien modèle est réglé autour de 2 g partout.
+  Vraie solution à mener : revenir à la conduite dans le monde (WFS-241) une fois réglée, ou régler l'ancien modèle et ses aides
+  ensemble (chantier à part).
+- Vérifié : 12 tests de conduite, police, trafic et pilotes verts ; banc evol-crabe (captures avant / après).
