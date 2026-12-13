@@ -1840,7 +1840,7 @@ public:
                             // WFS-369 : optique bombée à sa place dans le caisson modélisé (mobilier::feuTricolore)
                             mobilier::optique(gk, mobilier::repere(carte::lateral(q, sd * (R + 0.8f), 0.15f), q.f * face, q.r), k);
                         }
-                    op.m[k] = r.makeMesh(gk.v, gk.i, false);
+                    op.m[k] = r.makeMesh(gk.v, gk.i, true);   // Évol (ANO-311) : construit en course, sans attente du GPU
                 }
             }
             const trace::Feu f = trace::feuA(cf.feu);

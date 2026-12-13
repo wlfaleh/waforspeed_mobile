@@ -2824,7 +2824,7 @@ public:
                         const vec3 c = fr.o + fr.r * (sd * ((float)RW + 0.7f)) - fr.f * 0.23f + vec3{0, 3.2f - 0.3f * k, 0};
                         ball(gk, c, {0.1f, 0.1f, 0.1f}, {0, 0});
                     }
-                    le.m[k] = r.makeMesh(gk.v, gk.i, false);
+                    le.m[k] = r.makeMesh(gk.v, gk.i, true);   // Évol (ANO-311) : construit en course, sans attente du GPU
                 }
             }
             const trace::Feu f = trace::feuA(fd.feu);

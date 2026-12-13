@@ -280,6 +280,7 @@ else()
   target_link_libraries(test_evol_glissiere Threads::Threads)
   add_executable(test_evol_ciel_nuit tests/test_evol_ciel_nuit.cpp)   # Évol (ANO-308) : voile lumineux du ciel de nuit des villes
   target_compile_definitions(test_evol_ciel_nuit PRIVATE WFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+  add_executable(test_evol_sonde_ciel tests/test_evol_sonde_ciel.cpp)   # Évol (ANO-311) : sonde du ciel refaite seulement sur un vrai changement
   add_executable(test_evol_baisse tests/test_evol_baisse.cpp)   # Évol (ANO-310) : le moteur s'efface sous un choc
   add_executable(test_sons_conduite tests/test_sons_conduite.cpp src/audio/engine_synth.cpp)   # WFS-255 : sons et vibrations liés aux forces
   add_executable(test_audio_lieux tests/test_audio_lieux.cpp src/audio/ambiance_lieux.cpp src/game/track.cpp src/game/player.cpp)   # WFS-261 : son des lieux

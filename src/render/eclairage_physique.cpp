@@ -16,6 +16,7 @@
 #include "../game/trace_cartes.h"
 #include "atmosphere_brume.h"   // WFS-381
 #include "ciel_nuit.h"   // Évol : voile lumineux des villes
+#include "sonde_ciel.h"   // Évol (ANO-311) : sonde du ciel refaite seulement sur un vrai changement
 #include "../world/meteo.h"
 #include "../game/track.h"
 #include "../ui/ecrans/reglages.h"
@@ -656,7 +657,11 @@ void physique(FrameParams& fp, bool dediee, const GameView& gv) {
     // sonde du ciel (CPU) quand le ciel change
     Etat_::Ciel c{nuit, K, Lnuit, rapportVoile, haut0, horizon0, sol, brume, s};
     const float sig[16] = {(float)(K + rapportVoile * 1e-3), (float)Lnuit, haut0.x, haut0.y, haut0.z, horizon0.x, horizon0.y, horizon0.z, sol.x, sol.y, sol.z, brume.x, brume.y, brume.z, s.x, s.y + s.z};
-    if (g.cielAFaire || std::memcmp(sig, g.signatureCiel, sizeof sig) != 0) { std::memcpy(g.signatureCiel, sig, sizeof sig); g.ciel = c; g.cielAFaire = true; }
+    // Évol (ANO-311) : la sonde du ciel n'est refaite que si le ciel a VRAIMENT changé (sonde_ciel.h). Avant : la lune (et le soleil)
+    // avancent un peu à chaque image, la signature changeait donc à chaque image et la sonde (6 × 32 × 32 texels sur le processeur,
+    // puis envoi avec attente de la file du GPU) était refaite à CHAQUE image, de jour comme de nuit, sur toutes les cartes
+    static const bool exacte = [] { const char* e = std::getenv("WFS_SONDE_CIEL_EXACTE"); return e && e[0] == '1'; }();   // banc : comportement d'avant
+    if (g.cielAFaire || (exacte ? std::memcmp(sig, g.signatureCiel, sizeof sig) != 0 : sonde_ciel::aRefaire(g.signatureCiel, sig))) { std::memcpy(g.signatureCiel, sig, sizeof sig); g.ciel = c; g.cielAFaire = true; }
     // ---- fp pré-exposé (RG-01, RG-04, RG-06)
     fp.sunDir = s; fp.sunIntensity = (float)(E * k); fp.sunColor = couleur;
     fp.ground = sol * (float)k; fp.fogColor = brume * (float)k;

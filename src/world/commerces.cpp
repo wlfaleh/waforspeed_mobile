@@ -334,7 +334,9 @@ private:
             boite(pal, lateral(p, sv.lat, hauteurSable(sv.lat) + 0.01f), r2, f2, 0.9f, 0.02f, 1.9f, palette_.uv(SERVIETTES[sv.couleur]));
         }
         Morceau& m = morceaux_[c];
-        auto mk = [&](Geo& gg, Mesh& me) { if (!gg.i.empty()) me = r.makeMesh(gg.v, gg.i); };
+        // Évol (ANO-311) : morceau construit PENDANT la course : mémoire visible du processeur (dynamic), sans copie par tampon de
+        // transfert ; avant, chaque maillage (≈ 25 par morceau) attendait la fin de l'image en cours du GPU : saccade à chaque morceau
+        auto mk = [&](Geo& gg, Mesh& me) { if (!gg.i.empty()) me = r.makeMesh(gg.v, gg.i, true); };
         mk(pal, m.pal); mk(vitre, m.vitre); mk(jour, m.jour); mk(nuit, m.nuit); mk(croix, m.croix);
         for (int l = 0; l < 2; l++) { mk(T[l].pal, m.t[l].pal); mk(T[l].jour, m.t[l].jour); mk(T[l].soir, m.t[l].soir); }
         for (auto& [coul, gg] : textes) mk(gg, m.textes[coul]);

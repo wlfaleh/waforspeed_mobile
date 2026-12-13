@@ -104,3 +104,22 @@
 - Vérifié : 162 tests CPU verts (`tools/qa/tests_cpu.sh build`). Limites : non essayé sur téléphone ; voitures plus lentes en virage
   (tours 9 à 18 % plus longs, records anciens plus durs à battre) ; la force centrifuge du jeu web (poussée vers l'extérieur au-dessus
   de 70 km/h) est gardée.
+
+### 2026-12-13 02:56:59 — 7. Fluidité : plus d'arrêt du GPU à chaque image (sonde du ciel) ni à chaque morceau de rue (ANO-311) (agent evol)
+- Cause trouvée (journal du banc, compteur provisoire) : la sonde du ciel (cube 6 × 32 × 32 calculé sur le processeur, puis envoyé
+  par une commande « one shot » qui ATTEND la fin du travail du GPU) était refaite à **chaque image**, de jour comme de nuit, sur
+  toutes les cartes : sa signature contient la direction de la lune / du soleil, qui avance un peu à chaque image (heure du jeu).
+  Mesuré : 40 recalculs sur 40 images (Ville et Campagne de nuit), 8 à 17 ms de processeur chacun au banc, plus l'attente du GPU :
+  le processeur ne préparait jamais l'image suivante pendant que le GPU dessinait la précédente.
+- Correction : `src/render/sonde_ciel.h` : sonde refaite seulement si une luminance / couleur change de plus de 3 % ou si l'astre
+  tourne de plus de ≈ 0,3° (référence = dernière sonde faite : une dérive lente la refait quand même). Le ciel visible reste exact.
+  `WFS_SONDE_CIEL_EXACTE=1` (banc) remet l'ancien comportement.
+- Morceaux de décor construits pendant la course (commerces et terrasses de la Ville et de la Corniche, optiques des feux tricolores) :
+  maillages en mémoire visible du processeur (`makeMesh(..., true)`, comme la route, la ville et l'architecture) au lieu d'un envoi par
+  tampon de transfert : chaque envoi attendait le GPU (≈ 25 attentes par morceau de commerces) : saccade à chaque nouveau morceau.
+- Vérifié : test `test_evol_sonde_ciel` (une image de lune : sonde gardée ; 1 000 images de dérive : 3 recalculs au lieu de 1 000) ;
+  images identiques au pixel près avant / après (Ville et Campagne de nuit, Haute et Basse : écart moyen 0,000 à 0,001 /255) ;
+  banc PC (lavapipe, machine partagée, ±25 % de bruit) : processeur moyen Campagne Basse 11,5 → 5,8 ms, Haute 25,0 → 15,3 ms,
+  Ville Basse 10,8 → 7,8 ms (Ville Haute : dans le bruit) ; image complète Campagne Basse 792 → 516 ms (lavapipe) ; 167 tests CPU verts.
+- Limite : le gain réel se mesure sur le téléphone (banc du téléphone des Réglages) ; les pics restants du banc PC viennent du
+  traitement synchrone des sondes locales propre au banc (`synchrone()`), asynchrone sur le téléphone.
