@@ -105,7 +105,7 @@
   (tours 9 à 18 % plus longs, records anciens plus durs à battre) ; la force centrifuge du jeu web (poussée vers l'extérieur au-dessus
   de 70 km/h) est gardée.
 
-### 2026-12-13 02:56:59 — 7. Fluidité : plus d'arrêt du GPU à chaque image (sonde du ciel) ni à chaque morceau de rue (ANO-311) (agent evol)
+### 2026-12-13 02:56:59 — 8. Fluidité : plus d'arrêt du GPU à chaque image (sonde du ciel) ni à chaque morceau de rue (ANO-311) (agent evol)
 - Cause trouvée (journal du banc, compteur provisoire) : la sonde du ciel (cube 6 × 32 × 32 calculé sur le processeur, puis envoyé
   par une commande « one shot » qui ATTEND la fin du travail du GPU) était refaite à **chaque image**, de jour comme de nuit, sur
   toutes les cartes : sa signature contient la direction de la lune / du soleil, qui avance un peu à chaque image (heure du jeu).
