@@ -74,7 +74,10 @@ inline void limiterPilote(const Player& p, Track& t, DriveInput& in) {
         // changement de file : vitesse latérale voulue = écart restant en 1 s, 3 m/s au plus ; cap voulu correspondant, tenu
         // par le volant (gain 10 par radian) : la voiture rejoint sa file sans la dépasser
         const double vl = std::clamp((file - p.playerX) * RW, -3.0, 3.0), capVoulu = std::asin(vl / std::max(std::abs(v), 5.0));
-        in.steer = (float)std::clamp((capVoulu - p.heading) * 10, -1.0, 1.0);
+        // Évol (adhérence ≈ 1 g) : lacet voulu = 5 × l'écart de cap (par seconde), converti en volant selon la direction en cours
+        // (braquagePour) ; avant : volant = 10 × l'écart, réglé sur la direction de 2 g (deux fois moins de lacet par cran de volant
+        // depuis : file rejointe en 4,3 à 5 s au lieu de moins de 4 s)
+        in.steer = (float)p.braquagePour((capVoulu - p.heading) * 5 / std::max(std::abs(v), 5.0), std::abs(v));
         return;
     }
     const double vv = std::max(std::abs(v), 1.0), ld = std::max(8.0, 0.8 * vv);

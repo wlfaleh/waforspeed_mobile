@@ -76,3 +76,31 @@
   derrière les immeubles (ciel 5 → 16 /255), silhouettes lisibles ; Campagne : route sous les phares, paysage sombre et bleuté, voiture
   bleue (route hors phares 62 → 29 /255) ; Corniche : dégradé vers l'horizon, un peu plus sombre ; circuit : ciel gris sombre éclairé.
   Essais retirés : teinte chaude à la Corniche (toute la côte virait à l'orange), 1,5 lx de phares (Corniche trop sombre).
+### 2026-12-13 02:47:25 — 7. Conduite : adhérence réaliste (≈ 1 g) dans la conduite du téléphone (agent evol, 2e agent)
+- Choix : régler l'ANCIENNE conduite (celle du téléphone, `g_conduiteMonde = false`) et ses aides vers ≈ 1 g, plutôt que de remettre
+  la conduite « monde » en service (refusée par l'utilisateur en WFS-258). Skills expert-conduite, physics-tuning, camera-systems, game-feel.
+- `player.h` / `player.cpp` : limite en virage de la voiture du joueur = `adherenceJeu` = 0,92 × μ du pneu de série
+  (physique::adherencePneu) × g, soit 0,91 g (SUV) à 1,01 g (sportive) ; avant : Phys::grip × handling = 1,8 à 2,3 g.
+  Direction (`Player::roueMax`) : à toute vitesse, le volant à fond demande au plus 1,2 × cette adhérence (avant : seulement
+  au-dessus de 100 km/h) : le pouce garde toute sa course (avant, à 90 km/h, un quart de volant demandait déjà 1,5 g).
+  `braquagePour` (pilotes des bancs) suit la même direction. Ordinateurs (Aide::Web) : conduite inchangée.
+- Aide à la direction : vitesse permise calculée à 0,85 × cette adhérence (marge : voiture hors de l'axe, force centrifuge du jeu web).
+  `vitesseVirageAide` regarde chaque segment (1,2 m) au lieu d'un point tous les 4 m (le segment le plus serré était vu ou manqué
+  selon la position : vitesse permise en dents de scie, ordinateurs jusqu'à 11 % au-dessus) ; la police garde ses points de 4 m (WFS-540).
+- Course à 5 : les ordinateurs prennent les virages à la même adhérence réaliste que le joueur (avant 1,8 g : 35 % plus vite que lui).
+  Nitro sans trafic : recharge 0,015 → 0,012 par seconde (courses plus longues : 3 à 6 s de nitro sur 4 km gardés, RG-06 de WFS-189).
+- Crissement des pneus (ancienne conduite) : au-delà de 92 % de la nouvelle adhérence (avant : jamais audible à 1 g).
+- Tests adaptés (ils figeaient la limite de 2 g) : `test_direction_vitesse` (règles de WFS-258 vérifiées avec l'ancienne limite,
+  volant à fond = adhérence réaliste), `test_course5` (recharge lue dans configgame), pilote des bancs `limiterPilote` (lacet voulu
+  converti par braquagePour au lieu d'un gain réglé sur 2 g). Nouveau test `test_evol_adherence`.
+- Mesures (`test_evol_adherence`, avant → après) : volant à fond, Golf 2,11 → 0,97 g, Corvette 2,11 → 0,97 g, Gallardo 2,20 → 0,99 g,
+  Compass 1,83 → 0,91 g ; coup de pouce à 60 % à 57 km/h : cap +22° → +8° en 0,5 s ; à 90 km/h, quart / moitié / trois quarts /
+  fond de volant : 1,50 / 2,11 / 2,11 / 2,11 g → 0,29 / 0,58 / 0,87 / 0,97 g ; un tour aide activée volant lâché (Golf) : Ville
+  136 → 155 s, Corniche 100 → 118 s, Campagne 144 → 157 s, Grand Prix 138 → 162 s, 0 image sur le bas-côté.
+  Banc `WFS_BANC=evol-crabe` (vraie partie, Corvette, Corniche) : cap gagné 0,5 s après le coup de volant 29,8° → 8,0°, 1,1 s après
+  64,7° → 16,6° (avant : sur le trottoir de la plage à 1,1 s ; après : simple changement de file). Images `qa/evol/adherence-avant-apres-0.5s.jpg`
+  et `-1.1s.jpg` (gauche avant, droite après). Course à 5 : aide activée dans les 3 premiers 7 à 8 fois sur 8, sans aide au moins
+  1 victoire sur 8 par carte, ordinateurs jamais au-dessus de leur vitesse permise.
+- Vérifié : 162 tests CPU verts (`tools/qa/tests_cpu.sh build`). Limites : non essayé sur téléphone ; voitures plus lentes en virage
+  (tours 9 à 18 % plus longs, records anciens plus durs à battre) ; la force centrifuge du jeu web (poussée vers l'extérieur au-dessus
+  de 70 km/h) est gardée.

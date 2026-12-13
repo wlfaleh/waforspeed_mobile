@@ -5,6 +5,10 @@
 //  - sous 100 km/h, rien ne change (zone de WFS-316) ; de 100 à 130 km/h, aucun à-coup (accélération latérale qui ne saute pas
 //    de plus de 0,15 g par palier de 2 km/h) ;
 //  - l'interrupteur du banc (g_avantWfs258Vif) rend le comportement de main.
+// Évol (adhérence réaliste, ≈ 1 g) : la règle « volant à fond = 1,2 × l'adhérence » vaut maintenant à toute vitesse (avant :
+// au-dessus de 100 km/h seulement, l'adhérence étant de 2 g). « Sous 100 km/h rien ne change » et « le volant à fond garde
+// l'adhérence d'avant » figeaient l'ancienne limite de 2 g : ils sont vérifiés avec l'ancienne limite (g_avantEvolAdherence) ;
+// avec la nouvelle, le volant à fond donne l'adhérence réaliste (adherenceJeu) à toute vitesse.
 // usage : test_direction_vitesse
 #include <cstdio>
 #include "../src/game/trace_cartes.h"
@@ -30,13 +34,19 @@ int main() {
     std::printf("## accélération latérale (g), un quart de volant / volant à fond, 0,5 s\n");
     for (const char* id : {"golf", "gallardo"}) for (double kmh : {50.0, 90.0, 150.0, 190.0, 230.0}) {
         const double q = lateral(id, kmh, 0.25f), f = lateral(id, kmh, 1.f);
-        g_avantWfs258Vif = true; const double q0 = lateral(id, kmh, 0.25f), f0 = lateral(id, kmh, 1.f); g_avantWfs258Vif = false;
-        std::printf("- %s, %3.0f km/h : quart %.2f g, à fond %.2f g (main : %.2f g / %.2f g)\n", id, kmh, q, f, q0, f0);
-        if (kmh < 100) VERIFIE(q == q0 && f == f0, "%s à %.0f km/h : la direction a changé sous 100 km/h", id, kmh);
+        const double fJeu = adherenceJeu(carById(id)) / 9.81;
+        VERIFIE(f >= 0.95 * fJeu && f <= 1.01 * fJeu, "%s à %.0f km/h : volant à fond %.2f g au lieu de l'adhérence réaliste %.2f g", id, kmh, f, fJeu);
+        VERIFIE(q <= 0.4 * f, "%s à %.0f km/h : un quart de volant demande %.2f g pour %.2f g à fond", id, kmh, q, f);
+        g_avantEvolAdherence = true;   // règles de WFS-258 avec l'ancienne limite de 2 g
+        const double qa = lateral(id, kmh, 0.25f), fa = lateral(id, kmh, 1.f);
+        g_avantWfs258Vif = true; const double qa0 = lateral(id, kmh, 0.25f), fa0 = lateral(id, kmh, 1.f); g_avantWfs258Vif = false;
+        g_avantEvolAdherence = false;
+        std::printf("- %s, %3.0f km/h : quart %.2f g, à fond %.2f g (limite d'avant : %.2f g / %.2f g ; main : %.2f g / %.2f g)\n", id, kmh, q, f, qa, fa, qa0, fa0);
+        if (kmh < 100) VERIFIE(qa == qa0 && fa == fa0, "%s à %.0f km/h : la direction a changé sous 100 km/h (limite d'avant)", id, kmh);
         else {
-            VERIFIE(q <= 0.4 * f, "%s à %.0f km/h : un quart de volant demande %.2f g pour %.2f g à fond", id, kmh, q, f);
-            VERIFIE(f >= 0.95 * f0, "%s à %.0f km/h : le volant à fond a perdu de l'adhérence (%.2f g au lieu de %.2f g)", id, kmh, f, f0);
-            VERIFIE(q0 > 0.6 * f0, "%s à %.0f km/h : g_avantWfs258Vif ne rejoue pas main", id, kmh);
+            VERIFIE(qa <= 0.4 * fa, "%s à %.0f km/h : un quart de volant demande %.2f g pour %.2f g à fond (limite d'avant)", id, kmh, qa, fa);
+            VERIFIE(fa >= 0.95 * fa0, "%s à %.0f km/h : le volant à fond a perdu de l'adhérence (%.2f g au lieu de %.2f g, limite d'avant)", id, kmh, fa, fa0);
+            VERIFIE(qa0 > 0.6 * fa0, "%s à %.0f km/h : g_avantWfs258Vif ne rejoue pas main", id, kmh);
         }
     }
     double pire = 0, prec = lateral("golf", 98, 0.25f);   // de 98 à 140 km/h : aucun à-coup

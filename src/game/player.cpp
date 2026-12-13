@@ -40,6 +40,19 @@ static double reductionBraquageHauteVitesse(double v, double wb) {
     return 1.0 - part * (1.0 - f);
 }
 
+// angle des roues (rad) du volant à fond, à la vitesse v (m/s), conduite du jeu. Ordinateurs (jeu web) : maxSteer / (1 + v / steerV).
+// Évol (adhérence réaliste) : voiture du joueur, à toute vitesse, le volant à fond demande au plus 1,2 × son adhérence
+// (adherenceLat, ≈ 1 g) : le pouce garde toute sa course utile (avant : dès 40 km/h, un tiers de volant suffisait à saturer
+// l'adhérence et le reste du pavé ne faisait rien ; avec ≈ 1 g, ce serait dès 30 km/h). Sous ≈ 30 km/h (manœuvres, ronds-points
+// lents), l'angle de toujours (rayon de braquage de la fiche) : la borne d'adhérence y est plus large que lui.
+double Player::roueMax(double v) const {
+    const double av = std::abs(v), roue = Phys::maxSteer / (1 + av / Phys::steerV);
+    if (aide == Aide::Web) return roue;
+    if (g_avantEvolAdherence) return roue * reductionBraquageHauteVitesse(av, perf.wb);
+    constexpr double MARGE = 1.2;
+    return std::min(roue, std::atan(MARGE * adherenceLat() * perf.wb / (perf.handling * std::max(av * av, 1e-6))));
+}
+
 // WFS-217 (RG-01, RG-02) : le cap de la voiture est compté par rapport à la route sous elle. Dans le jeu web, la route
 // « porte » la voiture : quand elle tourne, la voiture tourne avec elle sans volant, et le joueur qui braque pour suivre le
 // virage qu'il voit tourne deux fois (cap qui part vers l'intérieur, borné puis réaligné de force : la lutte des épingles et
@@ -62,7 +75,7 @@ void Player::guider(double dt, double yawRate, double v, bool locked, Track& tra
     const bool active = aide == Aide::Activee;
     double w = !active ? 0.0 : locked ? 1.0 : 1.0 - clampd(std::abs(steer) / VOLANT_PLEIN, 0, 1);   // part de l'aide
     if (active && !locked && steer * k > 0) {   // braqué dans le virage : l'aide porte ce que l'adhérence ne permet pas
-        const double besoin = std::abs(k * avance), lim = Phys::grip * perf.handling / std::max(std::abs(v), 1.0);
+        const double besoin = std::abs(k * avance), lim = adherenceLat() * kSol_ / std::max(std::abs(v), 1.0);
         if (besoin > lim) w = std::max(w, 1 - lim / besoin);
     }
     if (!locked) heading += yawRate * dt;
@@ -148,9 +161,9 @@ void Player::update(double dt, const DriveInput& in, Track& track, bool playing)
         steer += clampd(target - steer, -dt * rate, dt * rate);
     } else if (!playing || aide == Aide::Web || g_avantWfs295) steer += -steer * std::min(1.0, dt * 4);   // WFS-295 (RG-03) : joueur, braquage gardé après un choc
     // angle des roues plus petit à haute vitesse
-    const double wheelAngle = steer * Phys::maxSteer / (1 + std::abs(v) / Phys::steerV) * (aide == Aide::Web ? 1.0 : reductionBraquageHauteVitesse(std::abs(v), perf.wb));
+    const double wheelAngle = steer * roueMax(v);   // Évol : voir roueMax (ordinateurs : inchangé)
     double yawRate = v / perf.wb * std::tan(wheelAngle) * perf.handling;
-    const double yawLim = Phys::grip * kSol_ * perf.handling / std::max(std::abs(v), 1.0);   // limite d'adhérence (WFS-346 : × μ du sol)
+    const double yawLim = adherenceLat() * kSol_ / std::max(std::abs(v), 1.0);   // limite d'adhérence (WFS-346 : × μ du sol ; Évol : ≈ 1 g joueur)
     yawRate = clampd(yawRate, -yawLim, yawLim);
     double courbe = seg.curve;   // courbure de la force centrifuge (unités de Segment::curve)
     facRoute_ = 1;   // ordinateur (jeu web) : la route porte la voiture, avance inchangée
@@ -217,7 +230,11 @@ void Player::update(double dt, const DriveInput& in, Track& track, bool playing)
     bool freinAideAvant = freinAide;
     freinAide = false;
     if (aide == Aide::Activee && playing && !locked && speed > 0 && !g_avantWfs258 && !joueurConduit) {
-        double vp = vitesseVirageAide(track, dist, Phys::grip * kSol_ / 9.81, Phys::brake * kSol_ / 9.81);   // WFS-346 : aide qui tient compte de μ
+        // Évol : adhérence réaliste du joueur (adherenceLat), avec 15 % de marge (la voiture n'est pas sur l'axe et la force centrifuge
+        // du jeu web la pousse dehors de 0,23 s × l'accélération latérale au-dessus de 70 km/h ; avant : Phys::grip,
+        // marge de 0 à 25 % selon handling)
+        const double gAide = g_avantEvolAdherence ? Phys::grip : 0.85 * adherenceLat();
+        double vp = vitesseVirageAide(track, dist, gAide * kSol_ / 9.81, Phys::brake * kSol_ / 9.81);   // WFS-346 : aide qui tient compte de μ
         if (g_vitesseVirageCourse5) vp = std::min(vp, g_vitesseVirageCourse5(track, dist) * M * 0.9);
         if (v > vp) {
             cmd.gas = false; cmd.nitro = false;
@@ -301,8 +318,8 @@ constexpr double BORDURE_RENVOI = 2.5;       // rad/s : cap redressé le long de
 
 double Player::braquagePour(double k, double v) const {
     if (!modeleMonde()) {   // ancien modèle : angle des roues de Player::update
-        const double roue = std::atan(k * perf.wb / perf.handling), roueMax = Phys::maxSteer / (1 + v / Phys::steerV);
-        return std::clamp(roue / roueMax, -1.0, 1.0);
+        const double roue = std::atan(k * perf.wb / perf.handling);
+        return std::clamp(roue / roueMax(v), -1.0, 1.0);
     }
     const physique::Params& P = cm_ ? *cm_ : physique::params(*car);
     return std::clamp(std::atan(k * P.L) / physique::braquageMax(P, v), -1.0, 1.0);

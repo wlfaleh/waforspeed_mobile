@@ -229,7 +229,7 @@ void avancer(std::vector<Police>& ps, double dt, double t, double sJ, double xJ,
             // WFS-461 (RG-04) : pas plus vite que ses pneus ne le permettent dans les virages qui viennent
             // (limite du policier : 0,65 μ, soit ≈ 0,7 g pour la 208 : mesuré sur le moteur de conduite, la 208 tient 0,73 g dans un
             // virage de 180 m à 130 km/h et 0,90 g dans un virage de 60 m ; freinage avant le virage : 0,8 μ)
-            if (au > 1) vCible = std::min(vCible, vitesseVirageAide(piste, p.rd, 0.65 * P.mu * muRoute, 0.8 * muRoute));
+            if (au > 1) vCible = std::min(vCible, vitesseVirageAide(piste, p.rd, 0.65 * P.mu * muRoute, 0.8 * muRoute, 4.0));   // Évol : points tous les 4 m (réglage de WFS-540)
         }
         double cx = cxLaisse > -9 ? cxLaisse : joueurDerriere ? p.cibleX : p.role == 0 ? xJ : placeCote(xJ, p.role);   // WFS-338 : jamais par-dessus le joueur
         if (rel > 40 && !att) cx = p.cibleX;   // loin : reste dans sa file (moins de zigzags)

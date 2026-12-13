@@ -14,7 +14,7 @@
   "nitro": {
     "depart": 0.4,
     "poussee": 1.6,
-    "recharge_temps": 0.015,
+    "recharge_temps": 0.012,
     "recharge_depassement": 0.1
   },
   "course5": {

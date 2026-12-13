@@ -222,7 +222,9 @@ double vitesseVirage(const Track& t, double s) {
 // du jeu ; et au plus la table « où la voiture reste sur la chaussée » (vitesseVirage)
 double vitesseVirageOrdinateur(const Track& t, double s, const CarDef& c) {
     static const double muGolf = physique::adherencePneu(carById("golf"));   // μ de la voiture de référence du joueur
-    const double gLat = Phys::grip / 9.81 * physique::adherencePneu(c) / muGolf;
+    // Évol : la même adhérence réaliste que la voiture du joueur (adherenceJeu, ≈ 1 g) : avant, ≈ 1,8 g (Phys::grip) ; à 1 g pour le
+    // joueur et 1,8 g pour eux, les ordinateurs auraient pris chaque virage 35 % plus vite que lui
+    const double gLat = g_avantEvolAdherence ? Phys::grip / 9.81 * physique::adherencePneu(c) / muGolf : adherenceJeu(c) / 9.81;
     return std::min(vitesseVirage(t, s), vitesseVirageAide(t, s, gLat, Phys::brake / 9.81) / M);
 }
 // WFS-327 (RG-01) : la vitesse permise est calculée par points de 4 m (paliers) : l'ordinateur (et le pilote des tests) regarde

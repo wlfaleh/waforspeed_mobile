@@ -293,7 +293,7 @@ void SfxEvenements::update(double dt, const GameView& g, SfxMixer& m) {
         m.setBoucles(gc, nitro ? 0.4f : 0.f);   // chaque pas : volume continu (atomique), pulsation de l'ABS
         crisse_ = crisse; nitro_ = nitro; abs_ = e.abs;
     } else {
-    const bool crisse = joue && ((pl.braking && vms > 18) || std::abs(pl.spinYaw) > 0.3 || (std::abs(pl.latAcc) > Phys::grip * 0.92 && vms > 20));
+    const bool crisse = joue && ((pl.braking && vms > 18) || std::abs(pl.spinYaw) > 0.3 || (std::abs(pl.latAcc) > pl.adherenceLat() * pl.muSol() * 0.92 && vms > 20));
     if (crisse && !crisse_) WFS_LOG("SFX crissement");
     if (nitro && !nitro_) WFS_LOG("SFX nitro");
     if (crisse != crisse_ || nitro != nitro_) m.setBoucles(crisse ? 0.35f : 0.f, nitro ? 0.4f : 0.f);

@@ -52,6 +52,15 @@ inline bool g_avantWfs391 = false;
 // Évol (ANO-318) : banc seulement (WFS_BANC=evol-crabe) : rejoue la glissière et l'accident d'avant la correction (cap redressé
 // seulement au pas où la voiture dépasse le bord, tête-à-queue seulement dessiné) pour les captures « avant » ; toujours faux dans le jeu
 inline bool g_avantEvol318 = false;
+// Évol (adhérence réaliste, ANO-318 / WFS-600) : banc seulement : rejoue l'ancienne limite en virage de la voiture du joueur
+// (Phys::grip × handling ≈ 1,8 à 2,3 g) et la direction d'avant pour les mesures « avant » ; toujours faux dans le jeu
+inline bool g_avantEvolAdherence = false;
+// Évol : accélération latérale la plus forte (m/s², route sèche) d'une voiture en conduite du jeu : μ de son pneu de série
+// (physique::adherencePneu, 0,99 à 1,10 selon la fiche) × 0,92 (au cercle, une vraie voiture de série tient 0,85 à 1,0 g :
+// le transfert de charge et la sensibilité à la charge du pneu en retirent ≈ 8 %) : 0,91 g (SUV) à 1,01 g (sportive).
+// Avant : Phys::grip × handling = 18 × (0,75 + 0,05 × grip), 1,8 à 2,3 g, deux fois une vraie voiture : le « pivot » de la
+// vidéo de l'utilisateur (cap +30° en 0,5 s à 57 km/h, pouce à 60 %). Joueur et ordinateurs de la Course à 5 (même limite).
+inline double adherenceJeu(const CarDef& c) { return 0.92 * physique::adherencePneu(c) * 9.81; }
 // WFS-258 : banc seulement (WFS_BANC=virages) : l'aide activée ne ralentit pas avant les virages et ne tient pas la file
 // (comportement de main) ; faux dans le jeu
 inline bool g_avantWfs258 = false;
@@ -65,13 +74,19 @@ inline double (*g_vitesseVirageCourse5)(const Track&, double) = nullptr;
 // viennent, freinage de `gFrein` pour l'atteindre avant le virage. Aide à la direction activée de la voiture du joueur : adhérence
 // et freinage de la conduite du jeu (Phys::grip, Phys::brake, player.cpp) ; pilote automatique (vitessePilote,
 // aide_direction_banc.h, WFS-241) : 0,6 g et 0,7 g, plus prudent
-inline double vitesseVirageAide(const Track& t, double dist, double gLat, double gFrein) {
-    double v = 1e9;
-    for (double m = 0; m <= 600; m += 4) {
+inline double vitesseVirageAide(const Track& t, double dist, double gLat, double gFrein, double pasM = SEG_M) {
+    // Évol : un point par segment de la route (1,2 m) au lieu d'un tous les 4 m : chaque segment du virage est vu, quelle que
+    // soit la position de la voiture. Avec des points tous les 4 m, le segment le plus serré était vu ou manqué selon la
+    // position : la vitesse permise sautait vers le bas d'un pas à l'autre (ordinateurs jusqu'à 11 % au-dessus de leur vitesse
+    // permise une fois l'adhérence ramenée à ≈ 1 g). Minimum des v², une seule racine. pasM = 4 : points d'avant (police de la
+    // Poursuite, WFS-540, réglée avec eux).
+    double v2 = 1e18;
+    const double a = gLat * 9.81, b = 2 * gFrein * 9.81;
+    for (double m = 0; m <= 600; m += pasM) {
         const double k = std::abs(t.findSegment(t.wrap(dist + m / M)).curve) * CURVE_K / SEG_M;
-        if (k > 1e-4) v = std::min(v, std::sqrt(gLat * 9.81 / k + 2 * gFrein * 9.81 * m));
+        if (k > 1e-4) v2 = std::min(v2, a / k + b * m);
     }
-    return v;
+    return v2 < 1e17 ? std::sqrt(v2) : 1e9;
 }
 
 struct Player {
@@ -115,11 +130,15 @@ struct Player {
     double aideRoues = 0;       // part de cet angle ajoutée par l'aide à la direction (rad)
     // volant (−1..1) qui donne la courbure k (1/m) à la vitesse v (m/s), selon le modèle en cours (joueur simulé des bancs)
     double braquagePour(double k, double v) const;
+    double roueMax(double v) const;   // angle des roues (rad) du volant à fond à v (m/s), conduite du jeu (player.cpp)
     // WFS-256 : chocs avec le décor depuis la dernière lecture (lus et remis à zéro par le système chocs_decor.cpp) :
     // nombre, vitesse d'impact la plus forte (m/s, vers l'obstacle) et genre de l'objet touché
     struct ChocsDuPas { int n = 0; double impact = 0; chocs::Genre genre = chocs::Genre::Autre; } chocsDecor;
     // WFS-461 (RG-01) : μ du sol sous la voiture (saison de la carte, chaussée ou bas-côté), lu par les contacts entre voitures
     double muSol() const { return muSol_; }
+    // Évol : accélération latérale la plus forte (m/s², route sèche, avant × μ du sol) en conduite du jeu : réaliste pour la
+    // voiture du joueur (adherenceJeu, ≈ 1 g) ; ordinateurs (Aide::Web) et banc « avant » : celle du jeu web (≈ 2 g)
+    double adherenceLat() const { return aide == Aide::Web || g_avantEvolAdherence ? Phys::grip * perf.handling : adherenceJeu(*car); }
     bool freinAide = false;   // WFS-258 : l'aide à la direction freine ou coupe le gaz avant un virage (ce pas)
 private:
     // WFS-256 : test continu du pas (pose de départ → pose (x, z, cap) d'arrivée) et réaction de corps rigide ; vrai si contact

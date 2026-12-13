@@ -1,6 +1,6 @@
 // WaForSpeed — Évol (ANO-318) : banc « evol-crabe » (WFS_BANC=evol-crabe). Rejoue dans la vraie partie (Corniche, GT5, vue
 // poursuite) la vidéo de l'utilisateur : départ arrêté, gaz jusqu'à 55 km/h, volant tenu à 60 % vers la droite (côté plage, comme la vidéo) jusqu'à la
-// glissière, puis frein tenu. Deux passes : « avant » (g_avantEvol318 : comportement de main) puis « apres ». 8 captures
+// glissière, puis frein tenu. Deux passes : « avant » (g_avantEvol318 et g_avantEvolAdherence : comportement de main) puis « apres ». 8 captures
 // toutes les 0,15 s à partir du contact : evol-crabe-avant-NN.png / evol-crabe-apres-NN.png ; dérive (cap − trajectoire),
 // vitesse et écart au journal ; échec si, après la correction, la dérive dépasse 10° 0,5 s après le contact.
 #include <cmath>
@@ -23,7 +23,7 @@ int benchEvolCrabe(Game& g, Renderer& r, const std::string& out) {
     int ecarts = 0;
     double temps = 9000;
     for (int apres = 0; apres < 2; apres++) {
-        g_avantEvol318 = !apres;
+        g_avantEvol318 = !apres; g_avantEvolAdherence = !apres;   // avant : aussi l'ancienne limite en virage (≈ 2 g)
         const char* q = apres ? "apres" : "avant";
         reglagesConduite().aideDirection = false;   // comme sur la vidéo : le joueur braque lui-même
         courseBenchRules(true);
@@ -60,7 +60,7 @@ int benchEvolCrabe(Game& g, Renderer& r, const std::string& out) {
         if (apres && deriveApres > 10) { WFS_ERR("banc evol-crabe : dérive %.1f° > 10° contre la glissière", deriveApres); ecarts++; }
         g.manette = DriveInput{}; g.modeManette = false; g.shutdown(); courseBenchRules(reglesAvant);
     }
-    g_avantEvol318 = false;
+    g_avantEvol318 = false; g_avantEvolAdherence = false;
     reglagesConduite().aideDirection = aideAvant;
     WFS_LOG("banc evol-crabe : %d écart(s)%s", ecarts, ecarts ? " ÉCHEC" : " OK");
     return ecarts;

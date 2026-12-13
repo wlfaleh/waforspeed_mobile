@@ -57,7 +57,7 @@ struct ConfigJeu {
     struct Nitro {
         double depart = 0.4;    // réserve au départ (0 à 1)
         double poussee = 1.6;   // accélération multipliée pendant la nitro
-        double rechargeTemps = 0.015, rechargeDepassement = 0.10;   // WFS-189 (RG-04) : sans trafic, par seconde, par dépassement
+        double rechargeTemps = 0.012, rechargeDepassement = 0.10;   // WFS-189 (RG-04) : sans trafic, par seconde, par dépassement ; Évol : 0,015 → 0,012 (courses ≈ 12 % plus longues à ≈ 1 g : 3 à 6 s de nitro sur 4 km gardés)
     } nitro;
     struct Course5 {
         int ordinateurs = 4;                             // voitures pilotées par l'ordinateur

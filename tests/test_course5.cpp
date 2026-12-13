@@ -310,7 +310,7 @@ int main() {
     // WFS-189 (RG-04) : recharge de la nitro sans trafic
     {
         double j = config().nitro.depart; for (int i = 0; i < 120 * 30; i++) j = course5::rechargerNitro(j, false, 1.0 / 120, 0);
-        const double attendu = config().nitro.depart + 30 * 0.015;
+        const double attendu = config().nitro.depart + 30 * config().nitro.rechargeTemps;   // Évol : valeur de configgame (0,012)
         std::printf("RG-04 : jauge après 30 s sans dépassement %.4f (attendu %.4f) ; +1 dépassement : +%.2f ; nitro qui brûle : +%.3f ; plafond %.2f\n",
                     j, attendu, course5::rechargerNitro(0.2, false, 0, 1) - 0.2, course5::rechargerNitro(0.2, true, 1, 1) - 0.2, course5::rechargerNitro(0.97, false, 1, 1));
         VERIFIE(std::abs(j - attendu) < 1e-6, "RG-04 : jauge après 30 s");
