@@ -121,6 +121,8 @@ bool VkCtx::init(ANativeWindow* win, uint32_t w, uint32_t h) {
         msaa = VK_SAMPLE_COUNT_1_BIT; renderScale = gpu_logiciel::RENDU;
         WFS_LOG("GPU logiciel : qualité réduite (sans MSAA, rendu à 25 %%)");
     }
+    // WFS-615 : banc PC seulement : WFS_ECHELLE_SCENE=0.45 dessine la scène plus petite que l'image (comme la Basse du téléphone)
+    if (offscreen) if (const char* e = std::getenv("WFS_ECHELLE_SCENE")) { renderScale = std::clamp((float)std::atof(e), 0.1f, 1.f); WFS_LOG("banc : scène à %.0f %%", renderScale * 100); }
     VkFormatProperties tp; vkGetPhysicalDeviceFormatProperties(gpu, VK_FORMAT_R8G8B8A8_SRGB, &tp);
     linearBlitSrgb = (tp.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) &&
                      (tp.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_SRC_BIT) && (tp.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_DST_BIT);
