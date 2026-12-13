@@ -19,7 +19,11 @@ float nuages(vec3 d, float couverture) {
     if (couverture <= 0.0 || d.y <= 0.02) return 0.0;
     vec2 p = d.xz / d.y * 0.6; float v = 0.0, a = 0.5;
     for (int o = 0; o < 4; o++) { v += a * bruit(p); p *= 2.03; a *= 0.5; }
-    return smoothstep(1.0 - couverture, 1.0 - couverture + 0.25, v) * smoothstep(0.02, 0.15, d.y);
+    // évol : seuil = quantile (1 − couverture) du bruit (médiane 0,468, ≈ 0,115 par écart type ; z ≈ logit / 1,7) : la part du ciel
+    // couverte vaut enfin la couverture de la carte (avant : seuil 1 − couverture, soit 0,75 pour la Ville, que ce bruit ne dépasse
+    // presque jamais : ciel uni) ; bord doux et cœur plus dense (cumulus de beau temps)
+    float c = clamp(couverture, 0.02, 0.98), seuil = 0.468 + 0.115 * log((1.0 - c) / c) / 1.7;
+    return smoothstep(seuil - 0.02, seuil + 0.10, v) * smoothstep(0.02, 0.15, d.y);
 }
 vec3 cielPhysique(vec3 d) {
     vec3 s = normalize(F.sunDir.xyz);

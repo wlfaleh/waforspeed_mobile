@@ -233,6 +233,7 @@ public:
     bool forceSansReflets = false; // WFS-222 (RG-03) : baisse automatique : pas de passe de reflet (route mouillée)
     bool rendu221 = false;         // WFS-222 : banc seulement (WFS_AVANT_222=1) : rendu d'avant WFS-222, pour comparer images et coûts
     int bancLumieresParPixel = 0;   // WFS-348 : banc perf seulement (> 0 : lumières par pixel en Basse, pour comparer ; 0 : 4)
+    bool postRapide() const;   // évol : Basse de jour, passe finale allégée (renderer.cpp)
     bool qualiteBasse = false;     // WFS-82 : petits objets coupés plus tôt (150 m) en qualité Basse
     int niveauOmbres = 2;          // WFS-227 : niveau affiché (1 Moyenne : 2 cascades, 2 Haute : 3, 3 Ultra : 4 ; Basse : ombres coupées)
     uint32_t objetsMasques() const { return masquesPrec_; }   // WFS-82 : objets non dessinés à la dernière image (journal)
@@ -397,6 +398,7 @@ private:
     // WFS-263 (RG-01) : variante légère de scene.frag (LEGER), faces arrière retirées ou non ; legerPipeline_ : prochaine makePipeline
     VkPipeline opaqueLeger_ = VK_NULL_HANDLE, opaqueLegerDouble_ = VK_NULL_HANDLE;
     bool legerPipeline_ = false, legerActif_ = true;
+    bool a2cPipeline_ = false, a2cActif_ = true;   // évol : alpha to coverage de la prochaine makePipeline ; actif (WFS_EVOL_A2C=0 : non)
     // moteur 40 img/s : mêmes pipelines opaques, spécialisés par famille (familles_pipeline.h) ; indice 0 inutilisé (= opaque_ etc.).
     // masquePipeline_ : constante MASQUE_FAMILLE de la prochaine makePipeline ; famillesActives_ faux au banc (WFS_FAMILLES=0)
     VkPipeline famOpaque_[famille_pipeline::NOMBRE]{}, famCull_[famille_pipeline::NOMBRE]{}, famLeger_[famille_pipeline::NOMBRE]{},

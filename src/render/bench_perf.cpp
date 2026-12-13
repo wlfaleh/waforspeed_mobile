@@ -285,7 +285,7 @@ static void benchScene(Game& g, Renderer& r, const std::string& out) {
     ecrans::Reglages& R = ecrans::reglages(); const int q0 = R.qualite;
     struct Ligne { std::string lieu, qualite, couts; double gpu = 0, scene = 0, kpx = 0, ksom = 0, cpu = 0; uint32_t appels = 0, triangles = 0; };   // kpx : milliers de pixels calculés (WFS_STATS_PIPELINE=1)
     std::vector<Ligne> lignes;
-    setenv("WFS_MOMENT", "nuit", 1);
+    { const char* m = std::getenv("WFS_PERF_SCENE_MOMENT"); setenv("WFS_MOMENT", m ? m : "nuit", 1); }   // évol : jour possible (mesure de l'utilisateur)
     courseBenchRules(true); modeCourse() = ModeCourse::Checkpoint;
     double tt = 7000;
     for (const Q& q : qualites) for (const Lieu& l : lieux) {

@@ -151,6 +151,7 @@ vec3 sceneNette(vec2 uv) {
     vec3 c = (texture(hdr, vec2(t0.x, t0.y)).rgb * w0.x + texture(hdr, vec2(t12.x, t0.y)).rgb * w12.x + texture(hdr, vec2(t3.x, t0.y)).rgb * w3.x) * w0.y
            + (texture(hdr, vec2(t0.x, t12.y)).rgb * w0.x + texture(hdr, vec2(t12.x, t12.y)).rgb * w12.x + texture(hdr, vec2(t3.x, t12.y)).rgb * w3.x) * w12.y
            + (texture(hdr, vec2(t0.x, t3.y)).rgb * w0.x + texture(hdr, vec2(t12.x, t3.y)).rgb * w12.x + texture(hdr, vec2(t3.x, t3.y)).rgb * w3.x) * w3.y;
+    if (pc.bloom.z > 1.5) return max(c, vec3(0.0));   // évol : Basse rapide de jour (pas de lampe : anneaux invisibles), 4 lectures de moins
     // bornes : les 4 texels autour du point (bords de la cible recopiés)
     ivec2 i0 = clamp(ivec2(centre - 0.5), ivec2(0), ivec2(taille) - 1), i1 = min(i0 + 1, ivec2(taille) - 1);
     vec3 a = texelFetch(hdr, i0, 0).rgb, b = texelFetch(hdr, ivec2(i1.x, i0.y), 0).rgb;

@@ -485,7 +485,7 @@ void CarteDecor::render(Renderer& r, const GameView& g) {
         } else ++it;
     }
     if (lots::g_lotsDecor && lots_.pret()) {   // WFS-268 : blocs préparés au chargement, aucune création en course
-        int draws = lots_.dessiner(t, pc * CH, BEHIND * CH, (AHEAD + 1) * CH - 1, LOD_FAR_M,
+        int draws = lots_.dessiner(t, pc * CH, BEHIND * CH, (AHEAD + 1) * CH - 1, lots::lodLoin(r, LOD_FAR_M),
                                    [&](int p, const Mesh& m, const mat4& M) { r.draw(m, mats_[p], M); });
         draws += animes(r, g, pc - BEHIND, pc + AHEAD);
         lastDraws_ = draws;

@@ -327,7 +327,7 @@ void surfaceRoute(inout vec4 base, inout float rough, inout float metal, inout v
         if (halfW > 1.0 && halfW < 50.0) {
             vec3 u = usureRoute(p, halfW, carte);
             // WFS-594 (RG-02) ; chaussée entièrement sous la neige (carte d'hiver hors tunnel) : défauts invisibles, pas calculés (RG-07)
-            vec3 df = neigeRoute() * abriRoute(p.y) > 0.99 ? vec3(1.0, 0.0, 1.0) : defautsChaussee(p, halfW, carte, max(length(fwidth(p)), 1e-4));
+            vec3 df = (basseLegere() || neigeRoute() * abriRoute(p.y) > 0.99) ? vec3(1.0, 0.0, 1.0) : defautsChaussee(p, halfW, carte, max(length(fwidth(p)), 1e-4));
             u.x *= df.x; u.y += df.y; u.z *= df.z;
             asphalt *= u.x; roughSec = clamp(roughSec + u.y, 0.0, 1.0);
             if (scan) { N = normalize(mix(normalize(vNrm), N, u.z)); lonN *= u.z; }

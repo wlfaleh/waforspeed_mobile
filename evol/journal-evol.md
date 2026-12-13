@@ -169,3 +169,24 @@
 - **Limites** : bac de coffre = gain modeste (la lunette reste un coffre sombre, comme une vraie C7 au coffre moquetté noir) ;
   banc sur la Corniche seulement (Duel, Course à 5 et Poursuite passent par le même `setCar` et le même filet d'entrée en course,
   non photographiés à part) ; pas d'essai sur téléphone.
+
+### 2026-12-13 09:33:16 — Basse plus rapide et plus belle (retour du téléphone : « qualité et performance, même en Basse ») (agent evol)
+- **Lecture de la ligne de perf du téléphone** : « 30 img/s » = cadence mesurée au moment de l'affichage, « cadence 60 » = cible
+  de `qualite::cadenceCourse` ; « chauffe 1 » = chauffe modérée (bloque la remontée de résolution) ; « 0 appel · fond figé » =
+  mesure prise en pause. Le coût vient surtout des pixels (essai couleur unie du lead dev : 37 → 12 ms sur S21 FE).
+- **Changé (Basse seulement, `WFS_EVOL_BASSE_COMPLETE=1` = Basse d'avant)** :
+  - `shaders/common.glsl`, `scene.frag`, `renderer.cpp` (`spotN.z` + 0,25) : Basse rapide = éclairage léger (`kL = 1`) pour tout
+    sauf la route et ce qui est marqué complet ; petits défauts fins de la chaussée sautés (`route.glsl`).
+  - `post.frag` / `renderer.cpp` (`postRapide`) : pas de halo en Basse, agrandissement de l'image sans les 4 lectures de bornage.
+  - `lots_decor.h` (`lots::lodLoin`) : décor détaillé jusqu'à 60 m en Basse (200 m sinon), Ville, Plage et cartes à décor.
+  - Feuillage et grilles : **alpha-to-coverage** sous MSAA (constante de spécialisation `A2C`, bord net à la Golus) au lieu du
+    `discard` dur → moins d'escalier et de scintillement des arbres et des grilles (`WFS_EVOL_A2C=0` pour couper).
+  - Ville : pelouses des parcs avec le vrai matériau de gazon texturé (`sols::materiau`, gazon tempéré) au lieu d'un vert uni.
+  - Ciel : seuil des nuages recalé sur les quantiles mesurés du bruit (l'ancien seuil 0,75 n'était presque jamais atteint :
+    ciel plat) → nuages visibles selon la couverture de chaque carte.
+  - `bench_perf.cpp` : `WFS_PERF_SCENE_MOMENT=jour` possible (mesure de jour, comme la capture de l'utilisateur).
+- **Vérifié** (banc PC lavapipe, Ville de jour, Mimosas, Basse 60 %, 1200x540, 20 images) : avant 132,0 / 131,4 ms GPU,
+  411 026 triangles, CPU 407 ms → après 127,2 ms, 345 384 triangles (−16 %), CPU 384 ms. Lavapipe calcule surtout les sommets :
+  le gain réel du téléphone (pixels) n'est pas mesurable ici, à confirmer sur l'APK. Tests CPU : 168 OK (test_agrandissement_net : signature de sceneNette gardée). Captures regardées : pelouse texturée,
+  nuages, arbres lointains en LOD.
+- **Limites** : la grille du parc n'est plus dessinée dans les blocs en LOD (60–150 m) en Basse ; pas d'essai sur téléphone.

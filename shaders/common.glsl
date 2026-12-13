@@ -12,6 +12,9 @@ layout(constant_id = 1) const bool LEGER = false;
 // gardait sinon les registres du pire cas pour chaque pixel : beaucoup moins de pixels en vol sur un GPU mobile (Adreno, Mali).
 // Même image au pixel près : un matériau n'a jamais un drapeau absent du masque de son pipeline.
 layout(constant_id = 2) const uint MASQUE_FAMILLE = 0xFFFFFFFFu;
+// évol : A2C = vrai pour les pipelines à découpe dessinés avec MSAA et « alpha to coverage » : le bord du feuillage, des grillages et
+// des clôtures découpés n'est plus un escalier d'un pixel (couverture partielle du pixel par les échantillons du MSAA)
+layout(constant_id = 3) const bool A2C = false;
 // vrai si le matériau porte un des drapeaux f ; faux à la compilation quand la famille du pipeline n'en a aucun
 bool aF(uint flags, uint f) { return (MASQUE_FAMILLE & f) != 0u && (flags & f) != 0u; }
 layout(set = 0, binding = 0) uniform Frame {
@@ -52,6 +55,10 @@ layout(set = 0, binding = 0) uniform Frame {
     // (2 tuiles par mot), lus par masqueLumieres (eclairage.glsl)
     mat4 vpTuiles; uvec4 tuilesL[64];
 } F;
+// Évol (Basse rapide) : F.spotN.z = 4,25 en Basse (4 lectures du reflet mouillé, inchangé) : décor, sols et route en ombrage léger à
+// toute distance (pas de carte de normales, une lecture de la sonde), et défauts fins de la chaussée. Voitures,
+// vitres et transparents restent complets. WFS_EVOL_BASSE_COMPLETE=1 (banc) : Basse d'avant (4,0).
+bool basseLegere() { return fract(F.spotN.z) > 0.1; }
 layout(set = 0, binding = 1) uniform sampler2DShadow shadowMap;
 layout(set = 0, binding = 2) uniform sampler2D reflTex;   // WFS-16 : reflet de la scène sur la chaussée mouillée
 layout(set = 0, binding = 3) uniform samplerCube iblCubeA;   // WFS-151 : sondes préfiltrées GGX (A ancienne, B récente)

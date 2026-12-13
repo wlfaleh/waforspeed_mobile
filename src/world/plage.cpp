@@ -2763,7 +2763,7 @@ public:
             draws++;
         };
         if (lots::g_lotsDecor && lots_.pret()) {   // WFS-268 : blocs préparés au chargement, aucune création en course
-            lots_.dessiner(t, pc * CH, BEHIND * CH, (AHEAD + 1) * CH - 1, LOD_FAR_M, dessinPart);
+            lots_.dessiner(t, pc * CH, BEHIND * CH, (AHEAD + 1) * CH - 1, lots::lodLoin(r, LOD_FAR_M), dessinPart);
         } else {   // ancienne gestion (repli) : morceaux construits en course
         for (auto it = chunks_.begin(); it != chunks_.end();) {
             const bool far = std::abs(it->first - pc) * CH * SEG_M > LOD_FAR_M;

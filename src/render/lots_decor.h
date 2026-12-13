@@ -16,6 +16,7 @@
 #pragma once
 #include <array>
 #include <climits>
+#include <cstdlib>
 #include <cstdint>
 #include <functional>
 #include <vector>
@@ -30,6 +31,15 @@ constexpr int MAX_PARTS = 40;   // matériaux d'une carte au plus
 // interrupteur (consigne du PO) : false = ancienne gestion par morceaux construits en course, gardée en repli ;
 // valeur de départ : variable d'environnement WFS_LOTS (« 0 » : ancienne gestion), sinon vrai
 extern bool g_lotsDecor;
+
+// évol (Basse rapide) : en Basse, décor en version allégée dès que le bloc est à plus de LOD_LOIN_BASSE_M (au lieu de 200 m) :
+// la moitié des triangles de la Ville de jour était le feuillage détaillé des arbres jusqu'à 350 m (feuilles plus fines que le pixel :
+// coût du GPU et scintillement). WFS_EVOL_BASSE_COMPLETE=1 (banc) : distance d'avant.
+constexpr double LOD_LOIN_BASSE_M = 60;
+inline double lodLoin(const Renderer& r, double m) {
+    static const bool complete = std::getenv("WFS_EVOL_BASSE_COMPLETE") && std::getenv("WFS_EVOL_BASSE_COMPLETE")[0] == '1';
+    return r.qualiteBasse && !complete && m > LOD_LOIN_BASSE_M ? LOD_LOIN_BASSE_M : m;
+}
 
 // construction d'un morceau (indice ABSOLU du tour 0, CH segments, borné au tour par la carte) : v[p], i[p] par matériau
 using Construire = std::function<void(int64_t chunk, bool lod, std::vector<Vertex>* v, std::vector<uint32_t>* i)>;

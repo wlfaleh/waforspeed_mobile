@@ -63,6 +63,8 @@ void main() {
     // voitures, route, transparents, vitres d'immeuble : toujours complets. Variante LEGER (objet entier au-delà de 70 m) : 1
     const uint F_COMPLET = F_PAINT | F_GLASS | F_WHEEL | F_TAIL | F_HEAD | F_FANTOME | F_ROAD | F_BLEND | F_INTERIEUR;
     float kL = LEGER ? 1.0 : (aF(flags, F_COMPLET) ? 0.0 : smoothstep(60.0, 70.0, length(F.camPos.xyz - vWorld)));
+    // évol (Basse rapide) : route, trottoirs, sols et décor légers à toute distance ; voitures, vitres, transparents et intérieurs complets
+    if (basseLegere() && !aF(flags, F_COMPLET & ~F_ROAD)) kL = 1.0;
     bool vtint = aF(flags, F_VTINT);   // végétation (WFS-34) : |normale| = luminosité, même éclairage des deux faces
     // pièces double face. Route, trottoirs et bas-côtés : normales déjà orientées vers le haut à la construction, mais
     // triangles enroulés dans l'autre sens → ne pas retourner (sinon le sol ne recevait ni soleil ni ombre, WFS-07)
@@ -93,7 +95,15 @@ void main() {
         else if (aF(flags, F_HASNORMAL)) N = perturb(N, vWorld, vUv, normalize(texture(texNormal, vUv).xyz * 2.0 - 1.0));
         if (kL > 0.0) N = normalize(mix(N, Ng, kL));
     }
-    if (!SANS_DISCARD && aF(flags, F_MASK) && base.a < pc.params.z) discard;   // WFS-222
+    // WFS-222 : découpe ; évol : bord anticrénelé (alpha to coverage) : couverture = distance au seuil en pixels de l'écran
+    // (alpha net, Golus 2017), au lieu d'un tout ou rien par pixel qui crénelait et faisait scintiller le feuillage et les grilles
+    float couverture = 1.0;
+    if (!SANS_DISCARD && aF(flags, F_MASK)) {
+        if (A2C) {
+            couverture = clamp((base.a - pc.params.z) / max(fwidth(base.a), 1e-4) + 0.5, 0.0, 1.0);
+            if (couverture <= 0.0) discard;
+        } else if (base.a < pc.params.z) discard;
+    }
 
     // ---------- surfaces procédurales (uv = mètres : x latéral, y le long de la route) ----------
     bool wetRoad = false;   // WFS-16 : chaussée mouillée ; WFS-142 (RG-01) : seulement quand il pleut
@@ -174,6 +184,7 @@ void main() {
         iblRemplacer(skyAmb, env, Fe, specOcc, N, R, NoV, roughEnv, f0, flags, flaque);   // WFS-151 (RG-04) : sonde IBL
     }
     if (kL > 0.0) { skyAmb = mix(skyAmb, skyAmbL, kL); env = mix(env, envL, kL); Fe = mix(Fe, FeL, kL); specOcc = mix(specOcc, specOccL, kL); }
+    if (kL > 0.0 && aF(flags, F_ROAD)) Fe = min(Fe, vec3(mix(0.25, 0.4, flaque)));   // évol : plafond de la chaussée (WFS-142) gardé en léger
     if (aF(flags, F_EAU)) { Fe = f0 + (1.0 - f0) * pow(1.0 - NoV, 5.0); specOcc = 1.0; }   // WFS-380 (D1) : Fresnel de l'eau entier
     // WFS-269 (accroche) : occlusion du décor fixe précalculée au chargement (eclairage_precalcule.h), rangée dans la longueur de
     // la normale : ambiance et reflet du ciel seulement (le soleil, les lampes et les phares restent directs)
@@ -246,5 +257,5 @@ void main() {
         outColor = fantome(col, alpha);
         return;
     }
-    outColor = vec4(col, (aF(flags, F_BLEND)) ? alpha : 1.0);
+    outColor = vec4(col, (aF(flags, F_BLEND)) ? alpha : couverture);   // évol : couverture (alpha to coverage), 1 sans découpe
 }

@@ -61,6 +61,7 @@ enum Part { P_FACADE_A, P_FACADE_B, P_METAL, P_BARK, P_CORE, P_LEAF0, P_LEAF1, P
            P_BETON, P_VOUTE, P_ACIER, P_SODIUM, P_ROUTE, P_EAU, P_TEXTE, P_SOL,
            P_OR, P_VERRE, P_TXT_A, P_TXT_B, P_GLACE,
            P_VITRE_ETAGE, P_VITRE_COMMERCE,   // WFS-410 (B1) : vitres des lieux, pièce de nuit du kit (étages 40 %, commerces 60 % allumés)
+           P_PELOUSE,   // évol : pelouse du parc en gazon texturé (sols.glsl), au lieu d'un vert uni de la palette
            P_COUNT };   // WFS-369 : P_GLACE, verre clair des abribus (sans lumière intérieure)
              // WFS-176 : dorures, vitrages, néons du casino (A) et des autres enseignes (B)   // WFS-175 : autoroute, tunnel, pont (P_TEXTE : matériau de l'atlas)   // WFS-94 : trottoir (ANO-49), fenêtres allumées la nuit (ANO-37)
 
@@ -545,14 +546,14 @@ public:
                     // bande, 0,45 m au parc : la pelouse coupée remontait en rebord au-dessus de la fosse)
                     const float e0 = std::min(b.b, l0), e1 = std::min(b.b, l1);
                     auto yb = [&](float e) { return b.ya + (b.yb - b.ya) * (e - b.a) / (b.b - b.a); };
-                    carte::quadSol(out[P_UNI], carte::lateral(p, s * ba, b.ya), carte::lateral(p1, s * ba, b.ya),
+                    carte::quadSol(out[std::strcmp(z, "parc") ? P_UNI : P_PELOUSE], carte::lateral(p, s * ba, b.ya), carte::lateral(p1, s * ba, b.ya),
                                    carte::lateral(p1, s * e1, yb(e1)), carte::lateral(p, s * e0, yb(e0)), col);
                 }
                 // WFS-305 (ANO-171) : carreaux qui ferment le sol au-delà de Plan::lim (côté intérieur des courbes serrées)
                 const vec2 colB = uvc(U_BETON), colP = uvc(U_PELOUSE);
                 for (const ville::CarreauSol& q : (*carreaux_)[(size_t)seg]) {
                     const float C = ville::CARREAU_SOL, x0 = q.gx * C, x1 = (q.gx + 1) * C, z0 = q.gz * C, z1 = (q.gz + 1) * C;
-                    carte::quadSol(out[P_UNI], {x0, q.coin[0], z0}, {x0, q.coin[1], z1}, {x1, q.coin[2], z1}, {x1, q.coin[3], z0},
+                    carte::quadSol(out[std::strcmp(z, "parc") ? P_UNI : P_PELOUSE], {x0, q.coin[0], z0}, {x0, q.coin[1], z1}, {x1, q.coin[2], z1}, {x1, q.coin[3], z0},
                                    std::strcmp(z, "parc") ? colB : colP);   // comme la bande (pelouse au parc, béton au port)
                 }
             }
@@ -788,7 +789,9 @@ public:
           mats_[P_SODIUM] = r.makeMaterial(m, nullptr, nullptr, nullptr); }
         { Material m; m.flags = MAT_ROAD; m.rough = 0.8f; mats_[P_ROUTE] = route::creerMateriau(r, route::Revetement::EnrobeUse, m); }   // asphalte de Game (WFS-205, accroche)
         mats_[P_EAU] = r.makeMaterial(eau::materiau(eau::MODE_SURFACE, false), nullptr, nullptr, nullptr);   // WFS-380 (RG-05) : même eau que la mer
-        mats_[P_SOL] = r.makeMaterial(sols::materiau(sols::Climat::Tempere, sols::Options{.gazon = true}), nullptr, nullptr, nullptr);   // = sol de Game (WFS-594, accroche : sols.glsl, pré texturé ; pas de bande de gravier : la Ville a ses trottoirs)
+        mats_[P_SOL] = r.makeMaterial(sols::materiau(sols::Climat::Tempere, sols::Options{.gazon = true}), nullptr, nullptr, nullptr);
+        // ↑ = sol de Game (WFS-594, accroche : sols.glsl, pré texturé ; pas de bande de gravier : la Ville a ses trottoirs)
+        mats_[P_PELOUSE] = r.makeMaterial(sols::materiau(sols::Climat::Tempere, sols::Options{.gazon = true}), nullptr, nullptr, nullptr);   // évol : pelouse du parc = gazon arrosé de la Ville (brins, touffes, taches)
         // portiques : 3 au plus sur l'autoroute, à 150 m du début puis tous les 420 m (pas dans les 60 m avant le tunnel)
         static const char* const DIR[3][2] = {{"Centre", "Port"}, {"Port", "Aéroport"}, {"Aéroport", "Centre"}};
         if (au_.first >= 0) {
@@ -1693,7 +1696,7 @@ public:
             return &mats_[p];
         };
         if (lots::g_lotsDecor && lots_.pret()) {   // WFS-268 : blocs préparés au chargement, aucune création en course
-            lots_.dessiner(t, pc * CH, BEHIND * CH, (AHEAD + 1) * CH - 1, LOD_FAR_M, [&](int p, const Mesh& m, const mat4& M) {
+            lots_.dessiner(t, pc * CH, BEHIND * CH, (AHEAD + 1) * CH - 1, lots::lodLoin(r, LOD_FAR_M), [&](int p, const Mesh& m, const mat4& M) {
                 const Material* mat = matDe(p);
                 if (!mat) return;
                 // WFS-175 : asphalte de la chaussée opposée : demi-largeur de 100 m → aucune ligne du moteur (marquage dessiné à part)

@@ -822,10 +822,13 @@ VkPipeline Renderer::makePipeline(VkShaderModule vs, VkShaderModule fs, int vert
     // WFS-222 : constante de spécialisation 0 (SANS_DISCARD, booléen 32 bits) : shader sans discard → early-Z
     // WFS-263 (RG-01) : constante 1 (LEGER) : variante légère de scene.frag (legerPipeline_)
     // moteur 40 img/s : constante 2 (MASQUE_FAMILLE) : drapeaux de la famille du pipeline (masquePipeline_, tous par défaut)
-    const uint32_t valeurs[3] = {sansDiscard ? VK_TRUE : VK_FALSE, legerPipeline_ ? VK_TRUE : VK_FALSE, masquePipeline_};
-    const VkSpecializationMapEntry entrees[3] = {{0, 0, sizeof(VkBool32)}, {1, sizeof(VkBool32), sizeof(VkBool32)}, {2, 2 * sizeof(VkBool32), sizeof(uint32_t)}};
-    const VkSpecializationInfo spec{3, entrees, sizeof valeurs, valeurs};
-    if (sansDiscard || legerPipeline_ || masquePipeline_ != 0xFFFFFFFFu) st[1].pSpecializationInfo = &spec;
+    // évol : constante 3 (A2C) : alpha to coverage des pipelines à découpe avec MSAA (a2cPipeline_)
+    const bool a2c = a2cPipeline_ && samples != VK_SAMPLE_COUNT_1_BIT && !blend && !depthOnly;
+    const uint32_t valeurs[4] = {sansDiscard ? VK_TRUE : VK_FALSE, legerPipeline_ ? VK_TRUE : VK_FALSE, masquePipeline_, a2c ? VK_TRUE : VK_FALSE};
+    const VkSpecializationMapEntry entrees[4] = {{0, 0, sizeof(VkBool32)}, {1, sizeof(VkBool32), sizeof(VkBool32)}, {2, 2 * sizeof(VkBool32), sizeof(uint32_t)},
+                                                 {3, 3 * sizeof(VkBool32), sizeof(VkBool32)}};
+    const VkSpecializationInfo spec{4, entrees, sizeof valeurs, valeurs};
+    if (sansDiscard || legerPipeline_ || masquePipeline_ != 0xFFFFFFFFu || a2c) st[1].pSpecializationInfo = &spec;
 
     VkVertexInputBindingDescription bind{};
     VkVertexInputAttributeDescription attr[6]{};
@@ -868,6 +871,7 @@ VkPipeline Renderer::makePipeline(VkShaderModule vs, VkShaderModule fs, int vert
     }
     VkPipelineMultisampleStateCreateInfo ms{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
     ms.rasterizationSamples = samples;
+    ms.alphaToCoverageEnable = a2c ? VK_TRUE : VK_FALSE;   // évol
     VkPipelineDepthStencilStateCreateInfo ds{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
     ds.depthTestEnable = depthTest; ds.depthWriteEnable = depthWrite;
     ds.depthCompareOp = depthOnly ? VK_COMPARE_OP_LESS_OR_EQUAL : VK_COMPARE_OP_GREATER_OR_EQUAL;   // profondeur inversée (sauf carte d'ombre)
@@ -963,12 +967,15 @@ void Renderer::detruireFamilles() {
 
 // pipelines dessinés dans la passe de scène, au nombre d'échantillons du MSAA courant (vk.msaa)
 void Renderer::createScenePipelines() {
+    { const char* a = std::getenv("WFS_EVOL_A2C"); a2cActif_ = !(a && a[0] == '0'); }   // évol : WFS_EVOL_A2C=0 (banc) : découpe d'avant
     const VkShaderModule sv = modScene_[0], sf = modScene_[1], kv = modScene_[2], kf = modScene_[3], kv2 = modScene_[4], kf2 = modScene_[5];
     const VkSampleCountFlagBits s = vk_->msaa;
     // WFS-222 : opaques sans découpe : shader spécialisé sans discard (test de profondeur avant le shader, LRZ / early-Z des
     // GPU mobiles) ; avec découpe (alpha masqué, fondu des voitures) : shader complet, comme avant
     opaque_ = makePipeline(sv, sf, 1, false, false, true, true, scenePass_, s, sceneLayout_, false, 0, true);
+    a2cPipeline_ = a2cActif_;   // évol : découpe anticrénelée (alpha to coverage)
     opaqueDecoupe_ = makePipeline(sv, sf, 1, false, false, true, true, scenePass_, s, sceneLayout_);
+    a2cPipeline_ = false;
     blend_ = makePipeline(sv, sf, 1, true, false, true, false, scenePass_, s, sceneLayout_);
     sky_ = makePipeline(kv, kf, 0, false, false, false, false, scenePass_, s, sceneLayout_);
     skyApres_ = makePipeline(kv, kf, 0, false, false, true, false, scenePass_, s, sceneLayout_);   // WFS-222 : profondeur 0 = vide
@@ -986,7 +993,9 @@ void Renderer::createScenePipelines() {
     for (int f = 1; f < famille_pipeline::NOMBRE; f++) {
         masquePipeline_ = famille_pipeline::MASQUES[f];
         famOpaque_[f] = makePipeline(sv, sf, 1, false, false, true, true, scenePass_, s, sceneLayout_, false, 0, true);
+        a2cPipeline_ = a2cActif_;   // évol
         famDecoupe_[f] = makePipeline(sv, sf, 1, false, false, true, true, scenePass_, s, sceneLayout_);
+        a2cPipeline_ = false;
         famBlend_[f] = makePipeline(sv, sf, 1, true, false, true, false, scenePass_, s, sceneLayout_);   // transparents (vitres…)
         cullPipeline_ = 1;
         famCull_[f] = makePipeline(sv, sf, 1, false, false, true, true, scenePass_, s, sceneLayout_, false, 0, true);
@@ -1337,6 +1346,10 @@ bool Renderer::beginFrame(const FrameParams& fp) {
         // WFS-348 : banc seulement : bancLumieresParPixel > 0 remplace les lumières par pixel de la Basse (comparaison des leviers)
         // WFS-353 (RG-01) : valeur de la Basse dans qualite_auto.h (4 ; 2 = variante du banc, décision du PO attendue)
         u.spotN = {(float)n, qualiteBasse ? (float)(bancLumieresParPixel > 0 ? bancLumieresParPixel : qualite::LUMIERES_PAR_PIXEL_BASSE) : 12.f, qualiteBasse ? 4.f : 12.f, 0};
+        // évol (Basse rapide, shaders/common.glsl basseLegere) : + 0,25 = décor, sols et route en ombrage léger à toute distance ;
+        // WFS_EVOL_BASSE_COMPLETE=1 (banc) : Basse d'avant
+        { static const bool complete = std::getenv("WFS_EVOL_BASSE_COMPLETE") && std::getenv("WFS_EVOL_BASSE_COMPLETE")[0] == '1';
+          if (qualiteBasse && !complete) u.spotN.z += 0.25f; }
         // WFS-450 (RG-02) : banc « lumieres-mouvement », images « avant » : + 0,25 = quota d'avant le ticket (eclairage.glsl, spotLights)
         if (qualiteBasse && phares::avant450) u.spotN.y += 0.25f;
         // WFS-263 (RG-02) : en Basse (4 lumières par pixel au plus), lumières rangées de la plus proche à la plus lointaine de
@@ -1949,7 +1962,7 @@ void Renderer::endFrame() {
     vkCmdEndRenderPass(r.cb);
     if (statsPool_) { vkCmdEndQuery(r.cb, statsPool_, (uint32_t)cur_); statsEcrit_[cur_] = true; }   // WFS-348 : banc
     if (bloom_) {   // WFS-100 : chaîne du bloom, comptée avec la passe de scène ; WFS-612 : halo, sauf « sans post » et fond flouté
-        bloom_->halo = !diag::actif(diag::SANS_POST) && !flouImage_;
+        bloom_->halo = !diag::actif(diag::SANS_POST) && !flouImage_ && !postRapide();   // évol : Basse de jour, halo sauté
         bloom_->dessiner(*this, r.cb);
     }
     // WFS-09 : coût mesuré aussi la nuit (sans ombres) : passes de reflet et de scène (+ bloom, WFS-100)
@@ -1976,6 +1989,7 @@ void Renderer::endFrame() {
     pp.bloom[1] = eclairage::lAdaptationNuit();   // WFS-214 (accroche E13, RG-05) : vision de nuit loin des lumières seulement
     pp.bloom[3] = echelleDyn_;   // WFS-246 (RG-07) : part de la cible de scène dessinée, agrandie à tout l'écran
     pp.bloom[2] = diag::actif(diag::SANS_POST) ? 1.f : 0.f;   // WFS-419 : diagnostic « sans post » : halo des zones lumineuses (16 lectures) sauté
+    if (postRapide()) pp.bloom[2] = 2.f;   // évol : Basse de jour : ni halo (2 passes et 1 lecture), ni bornes de l'agrandissement (4 lectures)
     vkCmdBindPipeline(r.cb, VK_PIPELINE_BIND_POINT_GRAPHICS, post_);
     vkCmdBindDescriptorSets(r.cb, VK_PIPELINE_BIND_POINT_GRAPHICS, postPLayout_, 0, 1, &postSet_, 0, nullptr);
     vkCmdPushConstants(r.cb, postPLayout_, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pp, &pp);
@@ -2094,3 +2108,13 @@ void Renderer::shutdown() {
 }
 
 } // namespace wfs
+
+namespace wfs {
+// évol (Basse rapide) : de jour en Basse, la passe finale saute le halo des zones lumineuses (presque rien de jour : seuil 2,5 après
+// exposition, soleil et reflets seulement) et les bornes anti-anneaux de l'agrandissement net (utiles autour des lampes, la nuit).
+// WFS_EVOL_BASSE_COMPLETE=1 (banc) : passe finale d'avant.
+bool Renderer::postRapide() const {
+    static const bool complete = std::getenv("WFS_EVOL_BASSE_COMPLETE") && std::getenv("WFS_EVOL_BASSE_COMPLETE")[0] == '1';
+    return qualiteBasse && !complete && eclairage::kVisionNuit() == 0.f && !flouImage_;
+}
+}  // namespace wfs
