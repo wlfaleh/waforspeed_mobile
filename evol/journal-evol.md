@@ -242,3 +242,4 @@
 - **Sols procéduraux** (pelouse du parc, prés) : 2 octaves de bruit en Basse au lieu de 4.
 - Vérifié : compilation PC, 168 tests (test_course5 relancé seul : OK, lent dans la boucle). Rien de mesurable au banc PC pour ces
   changements (chemin du vrai GPU) : à confirmer sur le téléphone avec le tableau des mesures en course.
+- APK : run 1174 de `build.yml` sur `evol` (commit e8c4dca2) vert, publié dans la Release `apercu-evol` (run 1173, commit 7779e08a, vert aussi).
