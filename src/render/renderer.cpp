@@ -379,9 +379,12 @@ void Renderer::readShadowTiming() {
     {   // WFS-246 (RG-06) : temps GPU de chaque passe, lissé (ombre, reflet, scène, fin : bloom + post + interface)
         const double v[4] = {(double)(t[1] - t[0]) * k, (double)(t[2] - t[1]) * k, (double)(t[3] - t[2]) * k, (double)(t[4] - t[3]) * k};
         double* m[4] = {&gpuPasses_.ombre, &gpuPasses_.reflet, &gpuPasses_.scene, &gpuPasses_.post};
-        for (int i = 0; i < 4; i++) if (v[i] >= 0 && v[i] < 1000) *m[i] = gpuPasses_.mesuree ? *m[i] * 0.9 + v[i] * 0.1 : v[i];
+        // évol : image au fond figé (Réglages en pause, menus) : ombre, reflet et scène n'ont pas été dessinés (0 ms) ; leurs valeurs
+        // de la course sont gardées (la ligne des Réglages en pause affichait « scène 0,0 », lu comme des compteurs cassés)
+        const bool fige = tsFige_[cur_];
+        for (int i = 0; i < 4; i++) if ((!fige || i == 3) && v[i] >= 0 && v[i] < 1000) *m[i] = gpuPasses_.mesuree ? *m[i] * 0.9 + v[i] * 0.1 : v[i];
         gpuPasses_.mesuree = true;
-        {   // évol : bloom et halo à part (horodatage 5 = fin de la passe de scène) ; scène seule = 2 → 5
+        if (!fige) {   // évol : bloom et halo à part (horodatage 5 = fin de la passe de scène) ; scène seule = 2 → 5
             const double sc = (double)(t[5] - t[2]) * k, bl = (double)(t[3] - t[5]) * k;
             if (sc >= 0 && sc < 1000 && bl >= 0 && bl < 1000) {
                 gpuPasses_.sceneSeule = gpuPasses_.sceneSeule <= 0 ? sc : gpuPasses_.sceneSeule * 0.9 + sc * 0.1;
@@ -817,7 +820,7 @@ bool Renderer::resize() {
     // −44 % de pixels pour la passe finale et l'interface, plus d'agrandissement bicubique (scène = swapchain). Banc PC : inchangé.
     if (!vk_->offscreen && !gpuLogiciel() && vk_->swapchain) {
         static const bool complete = std::getenv("WFS_EVOL_BASSE_COMPLETE") && std::getenv("WFS_EVOL_BASSE_COMPLETE")[0] == '1';
-        const float voulu = !complete && qualite::netteteBasse(qualiteBasse ? qualite::BASSE : qualite::HAUTE) ? qualite::echelleNiveau(qualite::BASSE) : 1.f;
+        const float voulu = !complete && netteteTelephone() ? qualite::echelleNiveau(qualite::BASSE) : 1.f;   // évol : Moyenne aussi
         if (std::fabs(voulu - vk_->echelleFenetre) > 1e-3f) {
             vk_->echelleFenetre = voulu;
             destroyTargets();   // tampons de la passe finale liés aux images de l'ancienne swapchain
@@ -991,7 +994,9 @@ void Renderer::detruireFamilles() {
 
 // pipelines dessinés dans la passe de scène, au nombre d'échantillons du MSAA courant (vk.msaa)
 void Renderer::createScenePipelines() {
-    { const char* a = std::getenv("WFS_EVOL_A2C"); a2cActif_ = !(a && a[0] == '0'); }   // évol : WFS_EVOL_A2C=0 (banc) : découpe d'avant
+    // évol : WFS_EVOL_A2C=0 (banc) : découpe d'avant. Chemin du téléphone (Basse, Moyenne) : coupée aussi, par prudence (mesure de
+    // l'utilisateur : Basse plus lente depuis son arrivée ; sur les GPU à tuiles la couverture écrite par le shader peut coûter)
+    { const char* a = std::getenv("WFS_EVOL_A2C"); a2cActif_ = !(a && a[0] == '0') && !(netteteTelephone() && !gpuLogiciel()); }
     const VkShaderModule sv = modScene_[0], sf = modScene_[1], kv = modScene_[2], kf = modScene_[3], kv2 = modScene_[4], kf2 = modScene_[5];
     const VkSampleCountFlagBits s = vk_->msaa;
     // WFS-222 : opaques sans découpe : shader spécialisé sans discard (test de profondeur avant le shader, LRZ / early-Z des
@@ -1083,9 +1088,11 @@ void Renderer::prechaufferMsaa() {
 bool Renderer::appliquerNettete() {
     const int q = qualiteBasse ? qualite::BASSE : qualite::HAUTE;
     const bool basse = qualite::netteteBasse(q);
+    const bool tel = netteteTelephone();   // évol : Basse, ou Moyenne sur le téléphone
     const VkSampleCountFlags sc = vk_->props.limits.framebufferColorSampleCounts & vk_->props.limits.framebufferDepthSampleCounts;
+    // évol (mesure de l'utilisateur, Moyenne en Ville : 56 ms par image avec MSAA ×4) : Moyenne du téléphone en MSAA ×2 comme la Basse
     const VkSampleCountFlagBits ms = diag::actif(diag::MSAA_X1) ? VK_SAMPLE_COUNT_1_BIT   // WFS-419 : diagnostic « MSAA ×1 »
-                                   : (VkSampleCountFlagBits)qualite::msaaScene(q, (int)msaaMax_, (sc & VK_SAMPLE_COUNT_2_BIT) != 0);
+                                   : (VkSampleCountFlagBits)(tel && msaaMax_ > 2 && (sc & VK_SAMPLE_COUNT_2_BIT) ? 2 : qualite::msaaScene(q, (int)msaaMax_, (sc & VK_SAMPLE_COUNT_2_BIT) != 0));
     const bool texBasse = samplerBasse_ && qualite::anisoScene(q, anisoMax_) < anisoMax_;
     const bool changeTex = texBasse != texBasse_;
     if (changeTex) {   // échantillonneur de toutes les textures des matériaux réécrit
@@ -1109,7 +1116,7 @@ bool Renderer::appliquerNettete() {
         static const bool complete = std::getenv("WFS_EVOL_BASSE_COMPLETE") && std::getenv("WFS_EVOL_BASSE_COMPLETE")[0] == '1';
         VkFormatProperties fp; vkGetPhysicalDeviceFormatProperties(vk_->gpu, VK_FORMAT_B10G11R11_UFLOAT_PACK32, &fp);
         const VkFormatFeatureFlags f = VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
-        if (basse && !complete && (fp.optimalTilingFeatures & f) == f) fmt = VK_FORMAT_B10G11R11_UFLOAT_PACK32;
+        if (tel && !complete && (fp.optimalTilingFeatures & f) == f) fmt = VK_FORMAT_B10G11R11_UFLOAT_PACK32;
     }
     const bool refaire = ms != vk_->msaa || fmt != formatScene_;
     formatScene_ = fmt;
@@ -1123,7 +1130,7 @@ bool Renderer::appliquerNettete() {
         vk_->msaa = ms;
     }
     if (refaire || changeTex)
-        WFS_LOG("rendu (WFS-144) : netteté %s : MSAA ×%d, aniso ×%.0f, scène %s", basse ? "Basse" : "Moyenne / Haute", (int)vk_->msaa, aniso_, fmt == HDR_FORMAT ? "RGBA16F" : "R11G11B10F");
+        WFS_LOG("rendu (WFS-144) : netteté %s : MSAA ×%d, aniso ×%.0f, scène %s", basse ? "Basse" : tel ? "Moyenne (téléphone)" : "Moyenne / Haute", (int)vk_->msaa, aniso_, fmt == HDR_FORMAT ? "RGBA16F" : "R11G11B10F");
     return refaire;
 }
 
@@ -1919,6 +1926,7 @@ void Renderer::endFrame() {
         materiauxPrec_ = (uint32_t)(std::unique(materiauxTmp_.begin(), materiauxTmp_.end()) - materiauxTmp_.begin());
     }
     const bool figee = sceneFigee();   // WFS-329 : fond figé : de l'horodatage 0 à 3 directement, rien avant la passe finale
+    tsFige_[cur_] = figee;
     if (figee) {
         if (tsPool_) {
             vkCmdResetQueryPool(r.cb, tsPool_, (uint32_t)cur_ * HORODATAGES, HORODATAGES);
@@ -2155,6 +2163,15 @@ namespace wfs {
 // WFS_EVOL_BASSE_COMPLETE=1 (banc) : passe finale d'avant.
 bool Renderer::postRapide() const {
     static const bool complete = std::getenv("WFS_EVOL_BASSE_COMPLETE") && std::getenv("WFS_EVOL_BASSE_COMPLETE")[0] == '1';
-    return qualiteBasse && !complete && eclairage::kVisionNuit() == 0.f && !flouImage_;
+    return (qualiteBasse || netteteTelephone()) && !complete && eclairage::kVisionNuit() == 0.f && !flouImage_;
+}
+// évol : chemin du téléphone : Basse (partout, banc compris) ; Moyenne sur un vrai GPU seulement (banc PC de la Moyenne inchangé) ;
+// une netteté retenue (chauffe, rétrogradation) au-dessus de la Moyenne le coupe
+bool Renderer::netteteTelephone() const {
+    static const bool complete = std::getenv("WFS_EVOL_BASSE_COMPLETE") && std::getenv("WFS_EVOL_BASSE_COMPLETE")[0] == '1';
+    if (complete) return false;
+    const int q = qualiteBasse ? qualite::BASSE : niveauQualite;
+    if (qualite::netteteBasse(q)) return true;
+    return !gpuLogiciel() && qualite::niveauNettete(q) <= qualite::MOYENNE;
 }
 }  // namespace wfs

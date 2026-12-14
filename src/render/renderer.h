@@ -235,6 +235,8 @@ public:
     int bancLumieresParPixel = 0;   // WFS-348 : banc perf seulement (> 0 : lumières par pixel en Basse, pour comparer ; 0 : 4)
     bool postRapide() const;   // évol : Basse de jour, passe finale allégée (renderer.cpp)
     bool qualiteBasse = false;     // WFS-82 : petits objets coupés plus tôt (150 m) en qualité Basse
+    int niveauQualite = 2;         // évol : niveau choisi (0 Basse, 1 Moyenne, 2 Haute) ; écrit par appliquerQualite
+    bool netteteTelephone() const; // évol : chemin « téléphone » (Basse partout ; Moyenne sur un vrai GPU) : swapchain 75 %, R11G11B10, MSAA ×2
     int niveauOmbres = 2;          // WFS-227 : niveau affiché (1 Moyenne : 2 cascades, 2 Haute : 3, 3 Ultra : 4 ; Basse : ombres coupées)
     uint32_t objetsMasques() const { return masquesPrec_; }   // WFS-82 : objets non dessinés à la dernière image (journal)
     float bloomForce = 1.f;        // WFS-15 : bloom (UnrealBloomPass du jeu web) : 1 en Moyenne / Haute, 0 en Basse
@@ -432,6 +434,7 @@ private:
     int projecteurs_ = 0;   // WFS-348
     VkQueryPool statsPool_ = VK_NULL_HANDLE; bool statsEcrit_[2] = {false, false}; StatsScene stats_;   // WFS-348 (RG-01) : banc seulement
     bool tsWritten_[2] = {false, false};
+    bool tsFige_[2] = {false, false};   // évol : image au fond figé (menu, pause) : passes de scène non mesurées, valeurs de la course gardées
     double gpuImageMs_ = -1;   // WFS-246
     double attenteSeuleMs_ = 0, attenteFenceMs_ = 0;   // évol
     GpuPasses gpuPasses_;      // WFS-246 (RG-06)

@@ -152,7 +152,7 @@ private:
             // évol (ordre de l'utilisateur : « 60 stables, sinon 30 verrouillées sans à-coups ») : en Basse, la cadence automatique est
             // permise et n'attend pas le plancher de résolution : un téléphone qui ne tient pas 60 passe à 30 régulières (grille fixe
             // de android_main) au lieu d'osciller entre 30, 40 et 60 ; retour à 60 dès que le GPU a de la marge (< 11 ms pendant 10 s)
-            const bool basse = ecrans::reglages().qualite == qualite::BASSE;
+            const bool basse = ecrans::reglages().qualite <= qualite::MOYENNE;   // évol : Moyenne aussi (56 ms par image en Ville sur le téléphone)
             const bool plancher = basse || (g_auto.echelle <= g_auto.echelleMin() + 1e-4f && g_auto.palier >= 1);
             if ((qualite::cadenceAuto || basse) && g_cadence.image(dt, true, plancher, g_stats1s.p95, r_ ? r_->gpuImageMs() : -1)) {
                 qualite::cadenceCourse = g_cadence.ips;

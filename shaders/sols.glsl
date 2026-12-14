@@ -57,7 +57,7 @@ void surfaceTerrain(inout vec4 base, inout float rough, inout float metal, vec3 
     // finesse : les détails de moins de 0,5 m s'effacent quand un pixel couvre plus de 15 cm (pas de scintillement au loin)
     const float px = length(fwidth(w));
     const float detail = 1.0 - smoothstep(0.15, 0.6, px);
-    const int oct = LEGER ? 2 : 4;
+    const int oct = (LEGER || basseLegere()) ? 2 : 4;   // évol : Basse : 2 octaves partout (pelouse du parc, prés)
     // WFS-594 (RG-07) : sol enneigé : la neige recouvre tout ; rien d'autre n'est calculé (pré, talus, roche) : coût proche de l'ancienne
     // bande unie. Neige fraîche au sol : albédo 0,80 à 0,88 (DA-realisme.md), congères (≈ 3 m) et crêtes de vent (1 à 2 cm) en relief doux,
     // grain fin en couleur seulement ; creux un peu bleutés

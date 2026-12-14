@@ -255,7 +255,7 @@ static void chargerJeuSuite(App& app, android_app* a) {   // WFS-306 : chargemen
     veilleur::debutChargement(); struct Fin { android_app* a; ~Fin() { veilleur::finChargement(a); } } fin{a};   // WFS-284
     cartes_v2::preparerCarte(sauvegarde().map);   // WFS-301 (RG-06) : paquet vérifié de la carte, sinon carte du code
     // évol : la Basse enregistrée est connue avant le chargement de la carte : ses textures sont plafondées dès le 1er chargement
-    if (sauvegarde().qualityChoisie && sauvegarde().qualiteIndex() == 0) app.vk.plafondTexture = 512;
+    if (sauvegarde().qualityChoisie && sauvegarde().qualiteIndex() <= 1) app.vk.plafondTexture = sauvegarde().qualiteIndex() == 0 ? 512 : 1024;   // évol : Basse 512, Moyenne 1024
     if (!app.game.init(app.renderer, sauvegarde().car.c_str(), sauvegarde().map.c_str(), ecrans::Chargement::progression)) { ecrans::chargement().erreur(true); return; }   // WFS-24 : voiture et carte gardées ; WFS-146 : « Quitter »
     ecrans::chargement().fin();
     app.game.allerA(Ecran::Menu);   // WFS-38 : l'application s'ouvre sur le menu après le chargement

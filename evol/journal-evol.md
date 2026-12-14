@@ -228,3 +228,17 @@
   du tableau dira à la prochaine capture s'ils viennent du CPU (créations) ou du GPU.
 - **Limites** : rien d'essayé sur un vrai GPU mobile ; l'interface est rendue à 75 % puis agrandie (texte un peu moins fin) ;
   textures des voitures du trafic à 512 en Basse.
+
+### 2026-12-14 10:58:07 — Moyenne du téléphone allégée, A2C coupée au téléphone, mesures GPU gardées en pause (agent evol)
+- **Mesures de l'utilisateur (APK du run 1172)** : Basse Ville jour avec police : méd. 31,2 ms, 235 images > 33 ms ; Moyenne Ville
+  avenue : méd. 56,3 ms, 95 % 128 ms (≈ 18 img/s), MSAA ×4, 1083 Mo.
+- **Compteurs GPU « 0,0 »** : pas cassés : la ligne était lue dans les Réglages en pause, où le fond est figé (ombre, reflet et
+  scène ne sont pas dessinés, donc 0 ms). Corrigé : les images au fond figé ne mettent à jour que la passe finale ; les valeurs de
+  la course sont gardées (renderer.cpp, tsFige_). Le tableau en course (mesures_course.cpp) les donne en direct.
+- **Moyenne du téléphone** (vrai GPU seulement, banc PC inchangé) : même chemin que la Basse pour les pixels : swapchain à 75 %
+  agrandie par Android, scène en R11G11B10, MSAA ×2 au lieu de ×4, passe finale légère de jour (bloom gardé), cadence 60 sinon 30
+  régulières, textures plafonnées à 1024 (voiture du joueur 2048). Ombres, bloom, ombrage complet et décor de la Moyenne gardés.
+- **Alpha to coverage** coupée au téléphone (Basse, Moyenne) par prudence ; gardée en Haute et au banc PC.
+- **Sols procéduraux** (pelouse du parc, prés) : 2 octaves de bruit en Basse au lieu de 4.
+- Vérifié : compilation PC, 168 tests (test_course5 relancé seul : OK, lent dans la boucle). Rien de mesurable au banc PC pour ces
+  changements (chemin du vrai GPU) : à confirmer sur le téléphone avec le tableau des mesures en course.

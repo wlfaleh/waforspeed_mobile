@@ -287,8 +287,9 @@ void appliquerQualite(Renderer& r) {
     r.forceNoShadows = q == QUALITE_BASSE;
     r.bloomForce = q == QUALITE_BASSE ? 0.f : 1.f;   // WFS-15 : bloom en Moyenne et Haute
     r.qualiteBasse = q == QUALITE_BASSE;               // WFS-82 : petits objets coupés à 150 m
+    r.niveauQualite = q > 2 ? 2 : q;                   // évol : Moyenne du téléphone (swapchain 75 %, MSAA ×2)
     r.niveauOmbres = qualite::niveauAffiche(q);         // WFS-227 (accroche) : nombre de cascades d'ombre
-    r.vk().plafondTexture = q == QUALITE_BASSE ? 512u : 0u;   // évol : textures des modèles chargés ensuite plafonnées en Basse (512, voiture du joueur 1024)
+    r.vk().plafondTexture = q == QUALITE_BASSE ? 512u : q == QUALITE_MOYENNE ? 1024u : 0u;   // évol : textures des modèles chargés ensuite plafonnées (Basse 512, Moyenne 1024 ; voiture du joueur ×2)
     r.resize();
     WFS_LOG("réglages : qualité %s (scène à %.0f %%, ombres %s)", LIGNES[L_QUALITE].choix[q], r.vk().renderScale * 100,
             r.forceNoShadows ? "coupées" : "actives");
