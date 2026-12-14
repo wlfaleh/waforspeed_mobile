@@ -244,7 +244,7 @@ private:
     void charger(int i) {
         if (charge_ == i && voiture_.ok) return;
         liberer();
-        if (!loadCarModel(*r_, CARS[i].file, voiture_)) WFS_ERR("garage : modèle %s introuvable", CARS[i].file);
+        if (!loadCarModel(*r_, CARS[i].file, voiture_, false, true)) WFS_ERR("garage : modèle %s introuvable", CARS[i].file);
         plaque_joueur::voiturePreparee(*r_, CARS[i].id);   // WFS-483 (accroche) : porte-plaques de cette voiture
         charge_ = i;
     }

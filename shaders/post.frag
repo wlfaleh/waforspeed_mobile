@@ -170,7 +170,10 @@ void main() {
     // directe, image identique à avant (la taille d'un pixel en texels est la même sur tout l'écran : branche uniforme)
     const vec2 texParPixel = fwidth(uvS * vec2(textureSize(hdr, 0)));
     const bool agrandie = max(texParPixel.x, texParPixel.y) < 0.98;
-    vec3 scene = pc.params.z < 0.0 ? texture(bloomTex, vUv).rgb * (-pc.params.z) / max(pc.params.x, 1e-6) : agrandie ? sceneNette(uvS) : texture(hdr, uvS).rgb;
+    // évol : Basse rapide (bloom.z = 2) : la scène a la taille de la swapchain (réduite, agrandie par Android) ; si la résolution
+    // dynamique la réduit encore, simple lecture bilinéaire (1 lecture au lieu de 9)
+    const bool rapide = pc.bloom.z > 1.5;
+    vec3 scene = pc.params.z < 0.0 ? texture(bloomTex, vUv).rgb * (-pc.params.z) / max(pc.params.x, 1e-6) : (agrandie && !rapide) ? sceneNette(uvS) : texture(hdr, uvS).rgb;
     vec3 c = visionNuit(scene, abs(pc.params.w), pc.bloom.y) * pc.params.x;   // WFS-230 : vision de nuit (rien de jour)
     c = basseLumiereNuit(c, pc.params.w);   // WFS-276 : basses lumières de la nuit relevées (rien de jour ; params.w < 0 : Ville, rien)
     // léger halo autour des zones très lumineuses (soleil, reflets) : carré de 8 × 8 pixels autour du pixel, seuillé et plafonné
@@ -199,6 +202,15 @@ void main() {
     // autour du soleil). Maintenant : bruit triangulaire (somme de deux bruits uniformes) de ±1 code, ajouté au code sRGB puis
     // ramené en linéaire si l'écran réencode : la marche disparaît à toute clarté, sans biais de teinte (moyenne nulle).
     // Réf. : R. A. Wannamaker, S. P. Lipshitz, J. Vanderkooy, « A Theory of Nonsubtractive Dither », IEEE Trans. Signal Proc. 48(2), 2000.
+    if (rapide) {
+        // évol : Basse rapide : tramage bon marché (bruit entrelacé : aucun sinus) au lieu de deux hachages en sinus ; même rôle
+        // (pas de paliers dans le ciel). Sortie matérielle sRGB : tramage dans un espace gamma 2 approché (racine carrée), sans
+        // les deux conversions sRGB exactes ; sortie 8 bits brute (cas du téléphone) : même courbe gamma 2,2 qu'avant
+        float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
+        if (pc.params.y >= 0.5) { vec3 g = sqrt(clamp(c, 0.0, 1.0)) + n / 255.0; outColor = vec4(g * g, 1.0); }
+        else outColor = vec4(pow(c, vec3(1.0 / 2.2)) + n / 255.0, 1.0);
+        return;
+    }
     c = pc.params.y < 0.5 ? pow(c, vec3(1.0 / 2.2)) : srgbCode(c);
     c += tramageTriangulaire(gl_FragCoord.xy) / 255.0;
     if (pc.params.y >= 0.5) c = srgbLineaire(clamp(c, 0.0, 1.0));

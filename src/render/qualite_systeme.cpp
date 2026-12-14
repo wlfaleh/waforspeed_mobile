@@ -149,8 +149,12 @@ private:
             g_mesure.ajouter((float)(dt * 1000));
             if ((g_statsT += dt) >= 1) { g_statsT = 0; g_stats1s = g_mesure.stats(); }
             // WFS-262 (RG-04) : cadence 60 / 30 ; « au plancher » : scène déjà à 60 % et effets allégés
-            const bool plancher = g_auto.echelle <= g_auto.echelleMin() + 1e-4f && g_auto.palier >= 1;
-            if (qualite::cadenceAuto && g_cadence.image(dt, true, plancher, g_stats1s.p95, r_ ? r_->gpuImageMs() : -1)) {
+            // évol (ordre de l'utilisateur : « 60 stables, sinon 30 verrouillées sans à-coups ») : en Basse, la cadence automatique est
+            // permise et n'attend pas le plancher de résolution : un téléphone qui ne tient pas 60 passe à 30 régulières (grille fixe
+            // de android_main) au lieu d'osciller entre 30, 40 et 60 ; retour à 60 dès que le GPU a de la marge (< 11 ms pendant 10 s)
+            const bool basse = ecrans::reglages().qualite == qualite::BASSE;
+            const bool plancher = basse || (g_auto.echelle <= g_auto.echelleMin() + 1e-4f && g_auto.palier >= 1);
+            if ((qualite::cadenceAuto || basse) && g_cadence.image(dt, true, plancher, g_stats1s.p95, r_ ? r_->gpuImageMs() : -1)) {
                 qualite::cadenceCourse = g_cadence.ips;
                 WFS_LOG("cadence (WFS-262) : %d images/s (95 %% des images à %.1f ms, GPU %.1f ms)", g_cadence.ips, g_stats1s.p95, r_ ? r_->gpuImageMs() : -1.0);
             }

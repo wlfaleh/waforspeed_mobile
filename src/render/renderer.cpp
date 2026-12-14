@@ -350,7 +350,7 @@ void Renderer::createShadows() {
     // mesure du coût GPU de la passe (2 horodatages par image en vol)
     if (vk.props.limits.timestampComputeAndGraphics) {
         VkQueryPoolCreateInfo q{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
-        q.queryType = VK_QUERY_TYPE_TIMESTAMP; q.queryCount = 5 * FRAMES;   // ombre, reflet (WFS-16), scène ; WFS-246 (RG-06) : fin de la passe finale (bloom, post, interface)
+        q.queryType = VK_QUERY_TYPE_TIMESTAMP; q.queryCount = HORODATAGES * FRAMES;   // évol : 6e = fin de la passe de scène (avant le bloom)   // ombre, reflet (WFS-16), scène ; WFS-246 (RG-06) : fin de la passe finale (bloom, post, interface)
         VK_OK(vkCreateQueryPool(d, &q, nullptr, &tsPool_));
     }
     if (vk.statsPipeline) {   // WFS-348 (RG-01) : banc seulement : sommets, triangles après découpe, pixels calculés (fragment shader)
@@ -369,8 +369,8 @@ void Renderer::readShadowTiming() {
         if (vkGetQueryPoolResults(vk_->device, statsPool_, (uint32_t)cur_, 1, sizeof v, v, sizeof v, VK_QUERY_RESULT_64_BIT) == VK_SUCCESS) stats_ = {v[0], v[1], v[2], true};
     }
     if (!tsPool_ || !tsWritten_[cur_]) return;
-    uint64_t t[5];
-    if (vkGetQueryPoolResults(vk_->device, tsPool_, (uint32_t)cur_ * 5, 5, sizeof t, t, sizeof(uint64_t), VK_QUERY_RESULT_64_BIT) != VK_SUCCESS) return;
+    uint64_t t[HORODATAGES];
+    if (vkGetQueryPoolResults(vk_->device, tsPool_, (uint32_t)cur_ * HORODATAGES, HORODATAGES, sizeof t, t, sizeof(uint64_t), VK_QUERY_RESULT_64_BIT) != VK_SUCCESS) return;
     const double k = vk_->props.limits.timestampPeriod * 1e-6;
     shadowMsSum_ += (double)(t[1] - t[0]) * k;
     refletMsSum_ += (double)(t[2] - t[1]) * k;   // WFS-16 : passe de reflet (0 sans route mouillée)
@@ -381,6 +381,15 @@ void Renderer::readShadowTiming() {
         double* m[4] = {&gpuPasses_.ombre, &gpuPasses_.reflet, &gpuPasses_.scene, &gpuPasses_.post};
         for (int i = 0; i < 4; i++) if (v[i] >= 0 && v[i] < 1000) *m[i] = gpuPasses_.mesuree ? *m[i] * 0.9 + v[i] * 0.1 : v[i];
         gpuPasses_.mesuree = true;
+        {   // évol : bloom et halo à part (horodatage 5 = fin de la passe de scène) ; scène seule = 2 → 5
+            const double sc = (double)(t[5] - t[2]) * k, bl = (double)(t[3] - t[5]) * k;
+            if (sc >= 0 && sc < 1000 && bl >= 0 && bl < 1000) {
+                gpuPasses_.sceneSeule = gpuPasses_.sceneSeule <= 0 ? sc : gpuPasses_.sceneSeule * 0.9 + sc * 0.1;
+                gpuPasses_.bloom = gpuPasses_.bloom <= 0 ? bl : gpuPasses_.bloom * 0.9 + bl * 0.1;
+            }
+            const double tot = (double)(t[4] - t[0]) * k;
+            if (tot > 0 && tot < 1000) { gpuPasses_.total = gpuPasses_.total <= 0 ? tot : gpuPasses_.total * 0.9 + tot * 0.1; gpuPasses_.dernierTotal = tot; }
+        }
         const double tot = (double)(t[4] - t[0]) * k;   // WFS-420 (RG-03) : cumul brut pour le banc du téléphone
         if (tot > 0 && tot < 1000) {
             double* c[4] = {&gpuCumul.ombre, &gpuCumul.reflet, &gpuCumul.scene, &gpuCumul.post};
@@ -397,7 +406,7 @@ void Renderer::readShadowTiming() {
 
 // passe d'ombre : objets opaques vus du soleil (sauf sol, route, trottoirs : ils reçoivent l'ombre sans en projeter)
 void Renderer::shadowPass(VkCommandBuffer cb) {
-    if (tsPool_) { vkCmdResetQueryPool(cb, tsPool_, (uint32_t)cur_ * 5, 5); vkCmdWriteTimestamp(cb, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, tsPool_, (uint32_t)cur_ * 5); }
+    if (tsPool_) { vkCmdResetQueryPool(cb, tsPool_, (uint32_t)cur_ * HORODATAGES, HORODATAGES); vkCmdWriteTimestamp(cb, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, tsPool_, (uint32_t)cur_ * HORODATAGES); }
     VkClearValue clear{}; clear.depthStencil = {1.f, 0};
     VkRenderPassBeginInfo rbi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
     rbi.renderPass = shadowPass_; rbi.framebuffer = shadowFb_; rbi.renderArea = {{0, 0}, {shadowSize_, shadowSize_}};
@@ -426,7 +435,7 @@ void Renderer::shadowPass(VkCommandBuffer cb) {
         }
     }
     vkCmdEndRenderPass(cb);
-    if (tsPool_) vkCmdWriteTimestamp(cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, tsPool_, (uint32_t)cur_ * 5 + 1);
+    if (tsPool_) vkCmdWriteTimestamp(cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, tsPool_, (uint32_t)cur_ * HORODATAGES + 1);
 }
 
 void Renderer::rotationMatrix(float r[4]) const {
@@ -615,19 +624,21 @@ void Renderer::createTargets() {
     // scène 3D éventuellement rendue en plus petit (GPU lents), agrandie par la passe finale
     // WFS-246 (RG-07) : cibles de la scène créées à la CAPACITÉ (échelle du niveau, renderScale) ; la résolution dynamique ne
     // change ensuite que la zone dessinée (sw_ × sh_, echelleDynamique) : aucune recréation ni attente du GPU en course
-    const float echelleCibles = diag::actif(diag::RESOLUTION_30) ? 0.30f : vk.renderScale;   // WFS-419 : diagnostic « résolution 30 % »
+    // évol : échelles données par rapport à la FENÊTRE ; la swapchain réduite (Basse du téléphone) en a déjà pris une part
+    const float ef = std::clamp(vk.echelleFenetre, 0.1f, 1.f);
+    const float echelleCibles = std::min(1.f, (diag::actif(diag::RESOLUTION_30) ? 0.30f : vk.renderScale) / ef);   // WFS-419 : diagnostic « résolution 30 % »
     cw_ = std::max(1u, (uint32_t)(lw_ * echelleCibles)); ch_ = std::max(1u, (uint32_t)(lh_ * echelleCibles));
     echelleDynamique(echelleDyn_);
     const bool ms = vk.msaa != VK_SAMPLE_COUNT_1_BIT;
 
-    hdr_ = vk.createImage(cw_, ch_, 1, HDR_FORMAT, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);   // WFS-150 : relue par le banc (HDR)
+    hdr_ = vk.createImage(cw_, ch_, 1, formatScene_, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);   // WFS-150 : relue par le banc (HDR)
     // WFS-425 : couleur temporaire de la scène (mémoire de tuile) en ×2 / ×4 (MSAA, résolue dans hdr_) ET en ×1 (copiée dans hdr_
     // par la 2e sous-passe) : les shaders de la scène n'écrivent jamais directement dans hdr_ (passe_scene.h)
-    msaaColor_ = vk.createImage(cw_, ch_, 1, HDR_FORMAT, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | (ms ? 0 : VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT), vk.msaa, VK_IMAGE_ASPECT_COLOR_BIT, true);
+    msaaColor_ = vk.createImage(cw_, ch_, 1, formatScene_, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | (ms ? 0 : VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT), vk.msaa, VK_IMAGE_ASPECT_COLOR_BIT, true);
     depth_ = vk.createImage(cw_, ch_, 1, vk.depthFormat, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, vk.msaa, VK_IMAGE_ASPECT_DEPTH_BIT, true);
 
     // ---------- passe de scène : couleur HDR (MSAA ou ×1) + profondeur, temporaires, résolues ou copiées dans hdr_ (WFS-425) ----------
-    if (!scenePass_) WFS_CHECK((scenePass_ = passe_scene::creer(d, HDR_FORMAT, vk.depthFormat, vk.msaa)) != VK_NULL_HANDLE, "Vulkan : passe de scène MSAA x%d impossible", (int)vk.msaa);
+    if (!scenePass_) WFS_CHECK((scenePass_ = passe_scene::creer(d, formatScene_, vk.depthFormat, vk.msaa)) != VK_NULL_HANDLE, "Vulkan : passe de scène MSAA x%d impossible", (int)vk.msaa);
     // ---------- passe finale : image de la swapchain ----------
     if (!finalPass_) {   // WFS-425 : créée une fois (avant : recréée sans destruction de l'ancienne à chaque changement de MSAA)
         VkRenderPassCreateInfo rpci{VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO};
@@ -801,6 +812,19 @@ bool Renderer::resize() {
     recreations_++;   // WFS-246 (RG-07) : compté par le banc perf (aucune pendant la résolution dynamique)
     const uint32_t pipelinesAvant = pipelinesCrees_; const auto t0 = std::chrono::steady_clock::now();   // WFS-262
     vk_->waitIdle();
+    // évol (Basse du téléphone) : la passe finale et l'interface travaillent à la définition de la scène (75 % de la fenêtre) au lieu
+    // de la pleine définition de l'écran : la swapchain est réduite et Android l'agrandit à l'affichage (compositeur, hors GPU du jeu).
+    // −44 % de pixels pour la passe finale et l'interface, plus d'agrandissement bicubique (scène = swapchain). Banc PC : inchangé.
+    if (!vk_->offscreen && !gpuLogiciel() && vk_->swapchain) {
+        static const bool complete = std::getenv("WFS_EVOL_BASSE_COMPLETE") && std::getenv("WFS_EVOL_BASSE_COMPLETE")[0] == '1';
+        const float voulu = !complete && qualite::netteteBasse(qualiteBasse ? qualite::BASSE : qualite::HAUTE) ? qualite::echelleNiveau(qualite::BASSE) : 1.f;
+        if (std::fabs(voulu - vk_->echelleFenetre) > 1e-3f) {
+            vk_->echelleFenetre = voulu;
+            destroyTargets();   // tampons de la passe finale liés aux images de l'ancienne swapchain
+            vk_->createSwapchain();
+            WFS_LOG("évol : swapchain à %.0f %% de la fenêtre (%ux%u)", voulu * 100, vk_->swapExtent.width, vk_->swapExtent.height);
+        }
+    }
     destroyTargets();
     const bool refaire = appliquerNettete();   // WFS-144 : MSAA / anisotrope du niveau (Basse : ×2 / ×4)
     createTargets();
@@ -1038,7 +1062,7 @@ void Renderer::prechaufferMsaa() {
     for (VkSampleCountFlagBits e : {VK_SAMPLE_COUNT_1_BIT, VK_SAMPLE_COUNT_2_BIT, VK_SAMPLE_COUNT_4_BIT}) {
         if (e == enService || !(sc & e) || e > msaaMax_) continue;
         // WFS-425 : passe identique à celle de createTargets (2 sous-passes en ×1) : pipelines du cache compatibles
-        const VkRenderPass p = passe_scene::creer(d, HDR_FORMAT, vk_->depthFormat, e);
+        const VkRenderPass p = passe_scene::creer(d, formatScene_, vk_->depthFormat, e);
         if (!p) continue;
         vk_->msaa = e; scenePass_ = p;
         createScenePipelines();
@@ -1077,7 +1101,18 @@ bool Renderer::appliquerNettete() {
             vkUpdateDescriptorSets(vk_->device, 3, wr, 0, nullptr);
         }
     }
-    const bool refaire = ms != vk_->msaa;
+    // évol (Basse) : couleur de la scène en flottants compacts 11-11-10 bits (4 octets par pixel au lieu de 8) : moitié moins de
+    // mémoire de tuile, de résolution MSAA et de lecture par la passe finale ; plage HDR gardée (pas d'alpha : la scène n'en lit
+    // jamais dans la cible, mélanges en SRC_ALPHA seulement). GPU sans ce format en cible mélangée : RGBA16F gardé.
+    VkFormat fmt = HDR_FORMAT;
+    {
+        static const bool complete = std::getenv("WFS_EVOL_BASSE_COMPLETE") && std::getenv("WFS_EVOL_BASSE_COMPLETE")[0] == '1';
+        VkFormatProperties fp; vkGetPhysicalDeviceFormatProperties(vk_->gpu, VK_FORMAT_B10G11R11_UFLOAT_PACK32, &fp);
+        const VkFormatFeatureFlags f = VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
+        if (basse && !complete && (fp.optimalTilingFeatures & f) == f) fmt = VK_FORMAT_B10G11R11_UFLOAT_PACK32;
+    }
+    const bool refaire = ms != vk_->msaa || fmt != formatScene_;
+    formatScene_ = fmt;
     if (refaire) {   // passe de scène et ses pipelines refaits au nouveau nombre d'échantillons (createTargets puis createScenePipelines)
         VkDevice d = vk_->device;
         for (VkPipeline* p : {&opaque_, &blend_, &sky_, &skinOpaque_, &poolPipe_, &addPipe_, &opaqueDecoupe_, &skinOpaqueDecoupe_, &skyApres_, &opaqueCull_, &skinOpaqueCull_, &opaqueLeger_, &opaqueLegerDouble_,
@@ -1088,7 +1123,7 @@ bool Renderer::appliquerNettete() {
         vk_->msaa = ms;
     }
     if (refaire || changeTex)
-        WFS_LOG("rendu (WFS-144) : netteté %s : MSAA ×%d, aniso ×%.0f", basse ? "Basse" : "Moyenne / Haute", (int)vk_->msaa, aniso_);
+        WFS_LOG("rendu (WFS-144) : netteté %s : MSAA ×%d, aniso ×%.0f, scène %s", basse ? "Basse" : "Moyenne / Haute", (int)vk_->msaa, aniso_, fmt == HDR_FORMAT ? "RGBA16F" : "R11G11B10F");
     return refaire;
 }
 
@@ -1272,12 +1307,14 @@ bool Renderer::beginFrame(const FrameParams& fp) {
     FrameRes& r = fr_[cur_];
     const double tAttente = nowSeconds();   // WFS-222 (RG-01) : attente du GPU (image en vol), beginFrame entier
     VK_OK(vkWaitForFences(d, 1, &r.fence, VK_TRUE, UINT64_MAX));
+    attenteFenceMs_ = (nowSeconds() - tAttente) * 1000;   // évol : attente du GPU seule (mesures en course)
     if (vk.offscreen) imageIndex_ = 0;
     else {
         VkResult res = vkAcquireNextImageKHR(d, vk.swapchain, UINT64_MAX, r.acquired, VK_NULL_HANDLE, &imageIndex_);
         if (res == VK_ERROR_OUT_OF_DATE_KHR) { vk.waitIdle(); if (vk.createSwapchain()) resize(); return false; }
         if (res != VK_SUCCESS && res != VK_SUBOPTIMAL_KHR) { WFS_ERR("acquisition d'image : %d", (int)res); return false; }
     }
+    attenteSeuleMs_ = (nowSeconds() - tAttente) * 1000;   // évol : fence + acquisition de l'image de l'écran
     VK_OK(vkResetFences(d, 1, &r.fence));
 
     // données de l'image
@@ -1884,15 +1921,15 @@ void Renderer::endFrame() {
     const bool figee = sceneFigee();   // WFS-329 : fond figé : de l'horodatage 0 à 3 directement, rien avant la passe finale
     if (figee) {
         if (tsPool_) {
-            vkCmdResetQueryPool(r.cb, tsPool_, (uint32_t)cur_ * 5, 5);
-            for (uint32_t q = 0; q < 4; q++) vkCmdWriteTimestamp(r.cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, tsPool_, (uint32_t)cur_ * 5 + q);
+            vkCmdResetQueryPool(r.cb, tsPool_, (uint32_t)cur_ * HORODATAGES, HORODATAGES);
+            for (uint32_t q : {0u, 1u, 2u, 3u, 5u}) vkCmdWriteTimestamp(r.cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, tsPool_, (uint32_t)cur_ * HORODATAGES + q);
         }
     } else {
     shadowPass(r.cb);
     // objets transparents (vitres, halos) : du plus loin au plus proche, triés une fois pour les deux passes
     std::stable_sort(transparent_.begin(), transparent_.end(), [](const Pending& a, const Pending& b) { return a.depth > b.depth; });
     refletPass(r.cb);   // WFS-16 : reflet de la scène (route mouillée seulement)
-    if (tsPool_) vkCmdWriteTimestamp(r.cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, tsPool_, (uint32_t)cur_ * 5 + 2);
+    if (tsPool_) vkCmdWriteTimestamp(r.cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, tsPool_, (uint32_t)cur_ * HORODATAGES + 2);
     passes::avantScene(*this, r.cb);   // WFS-150 (RG-01) : ombres → pré-passe → passes d'écran (capture d'environnement)
     // passe de scène : ciel, objets opaques (dans l'ordre d'appel), puis transparents
     VkClearValue clears[3]{};
@@ -1961,12 +1998,13 @@ void Renderer::endFrame() {
     if (passe_scene::avecCopie(vk.msaa)) copieX1_.enregistrer(r.cb, sw_, sh_);   // WFS-425 : ×1 : scène copiée dans la cible HDR (même tuile)
     vkCmdEndRenderPass(r.cb);
     if (statsPool_) { vkCmdEndQuery(r.cb, statsPool_, (uint32_t)cur_); statsEcrit_[cur_] = true; }   // WFS-348 : banc
+    if (tsPool_) vkCmdWriteTimestamp(r.cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, tsPool_, (uint32_t)cur_ * HORODATAGES + 5);   // évol : fin de la scène seule
     if (bloom_) {   // WFS-100 : chaîne du bloom, comptée avec la passe de scène ; WFS-612 : halo, sauf « sans post » et fond flouté
         bloom_->halo = !diag::actif(diag::SANS_POST) && !flouImage_ && !postRapide();   // évol : Basse de jour, halo sauté
         bloom_->dessiner(*this, r.cb);
     }
     // WFS-09 : coût mesuré aussi la nuit (sans ombres) : passes de reflet et de scène (+ bloom, WFS-100)
-    if (tsPool_) vkCmdWriteTimestamp(r.cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, tsPool_, (uint32_t)cur_ * 5 + 3);
+    if (tsPool_) vkCmdWriteTimestamp(r.cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, tsPool_, (uint32_t)cur_ * HORODATAGES + 3);
     passes::apresScene(*this, r.cb);   // WFS-150 : post-traitement enfichable (avant la passe finale)
     flouPret_ = flouImage_;   // WFS-548 : fond flouté prêt, relu tel quel aux images suivantes
     sceneValide_ = true;   // WFS-329 : scène HDR de cette image gardée (relue telle quelle si le fond est figé ensuite)
@@ -2005,7 +2043,7 @@ void Renderer::endFrame() {
         vkCmdDraw(r.cb, (uint32_t)ui_vtx_.size(), 1, 0, 0);
     }
     vkCmdEndRenderPass(r.cb);
-    if (tsPool_) { vkCmdWriteTimestamp(r.cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, tsPool_, (uint32_t)cur_ * 5 + 4); tsWritten_[cur_] = true; }   // WFS-246 (RG-06)
+    if (tsPool_) { vkCmdWriteTimestamp(r.cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, tsPool_, (uint32_t)cur_ * HORODATAGES + 4); tsWritten_[cur_] = true; }   // WFS-246 (RG-06)
     VK_OK(vkEndCommandBuffer(r.cb));
 
     VkPipelineStageFlags wait = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
@@ -2021,7 +2059,9 @@ void Renderer::endFrame() {
         pi.waitSemaphoreCount = 1; pi.pWaitSemaphores = &r.done;
         pi.swapchainCount = 1; pi.pSwapchains = &vk.swapchain; pi.pImageIndices = &imageIndex_;
         VkResult res = vkQueuePresentKHR(vk.queue, &pi);
-        if (res == VK_ERROR_OUT_OF_DATE_KHR || res == VK_SUBOPTIMAL_KHR) { vk.waitIdle(); if (vk.createSwapchain()) resize(); }
+        // évol : « sous-optimal » seul (swapchain réduite de la Basse, agrandie par Android) n'est pas un changement de fenêtre :
+        // recréer à chaque image serait catastrophique ; on ne recrée que si la fenêtre ou la rotation a vraiment changé
+        if (res == VK_ERROR_OUT_OF_DATE_KHR || (res == VK_SUBOPTIMAL_KHR && vk.surfaceChanged())) { vk.waitIdle(); if (vk.createSwapchain()) resize(); }
     }
     inFrame_ = false;
     cur_ = (cur_ + 1) % FRAMES;

@@ -64,6 +64,9 @@ reglages.regard.haut=Haut
 reglages.fantome=Fantôme du record
 reglages.fantome.affiche=Affiché
 reglages.fantome.cache=Caché
+reglages.mesures=Mesures en course
+reglages.mesures.oui=Affichées
+reglages.mesures.non=Cachées
 reglages.langue=Langue
 reglages.langue.auto=Automatique
 # RG-02 : « Français » et « English » s'écrivent toujours dans leur propre langue

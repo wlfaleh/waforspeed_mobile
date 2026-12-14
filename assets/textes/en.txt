@@ -64,6 +64,9 @@ reglages.regard.haut=High
 reglages.fantome=Record ghost
 reglages.fantome.affiche=Shown
 reglages.fantome.cache=Hidden
+reglages.mesures=In-race stats
+reglages.mesures.oui=Shown
+reglages.mesures.non=Hidden
 reglages.langue=Language
 reglages.langue.auto=Automatic
 # RG-02: "Français" and "English" are always written in their own language

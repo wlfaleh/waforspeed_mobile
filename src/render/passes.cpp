@@ -1,5 +1,6 @@
 // WaForSpeed — passes de rendu enfichables (WFS-150) : ordonnanceur, horodatages GPU, pré-passe. Voir passes.h.
 #include "passes.h"
+#include <cmath>
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -387,6 +388,22 @@ bool lireHdr(Renderer& r, std::vector<float>& rgba, uint32_t& w, uint32_t& h) {
     const Image& im = AccesRendu::hdr(r);
     w = im.w; h = im.h;
     std::vector<uint8_t> o;
+    if (im.format == VK_FORMAT_B10G11R11_UFLOAT_PACK32) {   // évol : scène compacte de la Basse (11-11-10 bits, sans signe)
+        if (!lireCouche(AccesRendu::vk(r), im.img, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, 0, w, h, 4, o)) return false;
+        rgba.resize((size_t)w * h * 4);
+        const auto f = [](uint32_t v, int mant) {   // flottant sans signe : 5 bits d'exposant, mant bits de mantisse
+            const uint32_t e = v >> mant, m = v & ((1u << mant) - 1);
+            if (e == 0) return std::ldexp((float)m, -14 - mant);
+            if (e == 31) return m ? 0.f : 65000.f;
+            return std::ldexp(1.f + (float)m / (float)(1u << mant), (int)e - 15);
+        };
+        const uint32_t* px = reinterpret_cast<const uint32_t*>(o.data());
+        for (size_t i = 0; i < (size_t)w * h; i++) {
+            const uint32_t v = px[i];
+            rgba[i * 4] = f(v & 0x7FF, 6); rgba[i * 4 + 1] = f((v >> 11) & 0x7FF, 6); rgba[i * 4 + 2] = f(v >> 22, 5); rgba[i * 4 + 3] = 1.f;
+        }
+        return true;
+    }
     if (!lireCouche(AccesRendu::vk(r), im.img, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, 0, w, h, 8, o)) return false;
     rgba.resize((size_t)w * h * 4);
     const uint16_t* s = reinterpret_cast<const uint16_t*>(o.data());

@@ -92,7 +92,7 @@ float lisserSiFacettes(Vertex* V, uint32_t nv, const uint32_t* I, uint32_t ni) {
 inline float linSrgb(unsigned c) { return std::pow(c / 255.f, 2.2f); }
 }
 
-bool loadCarModel(Renderer& r, const std::string& path, Model& out, bool repli) {
+bool loadCarModel(Renderer& r, const std::string& path, Model& out, bool repli, bool vedette) {
     std::vector<uint8_t> file;
     if (!readAsset(path, file)) { WFS_ERR("Fichier introuvable : %s", path.c_str()); return false; }
     Reader rd{file.data(), file.data() + file.size()};
@@ -378,6 +378,9 @@ bool loadCarModel(Renderer& r, const std::string& path, Model& out, bool repli) 
     out.textures.resize(nTex);
     for (uint32_t i = 0; i < nTex && !refuse; i++) {
         if (!dec[i].w) continue;
+        // évol : Basse, côté ≤ 512 (trafic, voitures garées, adversaires : vus à quelques mètres au plus près, à 75 % de définition) ;
+        // voiture du joueur, du garage et de la vitrine ≤ 1024 (vedette)
+        if (vk.plafondTexture) vk.plafonnerTexture(dec[i].rgba, dec[i].w, dec[i].h, dec[i].srgb, vedette ? vk.plafondTexture * 2 : vk.plafondTexture);
         out.textures[i] = repli ? vk.essayerUploadTexture(dec[i].rgba.data(), (uint32_t)dec[i].w, (uint32_t)dec[i].h, dec[i].srgb)
                                 : vk.uploadTexture(dec[i].rgba.data(), (uint32_t)dec[i].w, (uint32_t)dec[i].h, dec[i].srgb);
         refuse = !out.textures[i].view;

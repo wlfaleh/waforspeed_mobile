@@ -159,6 +159,12 @@ bool VkCtx::createSwapchain() {
     if (swapExtent.width == 0xFFFFFFFFu) swapExtent = {1280, 720};
     if (transform == VK_SURFACE_TRANSFORM_ROTATE_90_BIT_KHR || transform == VK_SURFACE_TRANSFORM_ROTATE_270_BIT_KHR)
         std::swap(swapExtent.width, swapExtent.height);
+    fenetre = swapExtent;
+    if (echelleFenetre < 0.999f) {   // évol : swapchain réduite (Basse), mise à l'échelle de la fenêtre par Android (SCALE_TO_WINDOW)
+        const auto pair = [](float v) { return std::max(2u, ((uint32_t)std::lround(v) + 1u) & ~1u); };
+        swapExtent = {std::clamp(pair(fenetre.width * echelleFenetre), std::max(1u, caps.minImageExtent.width), std::max(caps.minImageExtent.width, caps.maxImageExtent.width)),
+                      std::clamp(pair(fenetre.height * echelleFenetre), std::max(1u, caps.minImageExtent.height), std::max(caps.minImageExtent.height, caps.maxImageExtent.height))};
+    }
 
     uint32_t count = std::max(caps.minImageCount, 3u);
     if (caps.maxImageCount && count > caps.maxImageCount) count = caps.maxImageCount;
@@ -187,7 +193,7 @@ bool VkCtx::createSwapchain() {
         vci.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
         VK_OK(vkCreateImageView(device, &vci, nullptr, &swapViews[i]));
     }
-    WFS_LOG("Swapchain %ux%u, %u images, rotation %d", swapExtent.width, swapExtent.height, in, (int)transform);
+    WFS_LOG("Swapchain %ux%u (fenêtre %ux%u), %u images, rotation %d", swapExtent.width, swapExtent.height, fenetre.width, fenetre.height, in, (int)transform);
     return true;
 }
 
@@ -198,7 +204,7 @@ bool VkCtx::surfaceChanged() {
     if (caps.currentExtent.width == 0 || caps.currentExtent.height == 0) return false;
     VkExtent2D e = caps.currentExtent;
     if (caps.currentTransform == VK_SURFACE_TRANSFORM_ROTATE_90_BIT_KHR || caps.currentTransform == VK_SURFACE_TRANSFORM_ROTATE_270_BIT_KHR) std::swap(e.width, e.height);
-    return caps.currentTransform != transform || e.width != swapExtent.width || e.height != swapExtent.height;
+    return caps.currentTransform != transform || e.width != fenetre.width || e.height != fenetre.height;   // évol : fenêtre, pas la swapchain (réduite en Basse)
 }
 
 void VkCtx::destroySwapchain() {
@@ -459,7 +465,28 @@ static void envoyerAvecBlit(VkCtx& vk, Image& img, const Buffer& staging, uint32
     vk.endOneShot(cb);
 }
 
+bool VkCtx::plafonnerTexture(std::vector<uint8_t>& rgba, int& w, int& h, bool srgb, uint32_t plafond) const {
+    const uint32_t plafondTexture = plafond ? plafond : this->plafondTexture;
+    if (!plafondTexture || (uint32_t)std::max(w, h) <= plafondTexture || rgba.size() < (size_t)w * h * 4) return false;
+    static float lin[256];
+    static const bool pret = [] { for (int i = 0; i < 256; i++) { const float c = i / 255.f; lin[i] = c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f); } return true; }();
+    (void)pret;
+    const auto code = [](float l) { const float c = l <= 0.0031308f ? l * 12.92f : 1.055f * std::pow(l, 1.f / 2.4f) - 0.055f; return (uint8_t)std::clamp((int)std::lround(c * 255.f), 0, 255); };
+    while ((uint32_t)std::max(w, h) > plafondTexture && w > 1 && h > 1) {
+        const int nw = w / 2, nh = h / 2;
+        std::vector<uint8_t> o((size_t)nw * nh * 4);
+        for (int y = 0; y < nh; y++) for (int x = 0; x < nw; x++) for (int k = 0; k < 4; k++) {
+            const uint8_t a = rgba[((size_t)(2 * y) * w + 2 * x) * 4 + k], b = rgba[((size_t)(2 * y) * w + 2 * x + 1) * 4 + k];
+            const uint8_t c = rgba[((size_t)(2 * y + 1) * w + 2 * x) * 4 + k], d = rgba[((size_t)(2 * y + 1) * w + 2 * x + 1) * 4 + k];
+            o[((size_t)y * nw + x) * 4 + k] = (srgb && k < 3) ? code((lin[a] + lin[b] + lin[c] + lin[d]) * 0.25f) : (uint8_t)((a + b + c + d + 2) / 4);
+        }
+        rgba.swap(o); w = nw; h = nh;
+    }
+    return true;
+}
+
 Image VkCtx::uploadTexture(const uint8_t* rgba, uint32_t w, uint32_t h, bool srgb) {
+    if ((uint64_t)w * h >= 1024ull * 1024ull) WFS_LOG("évol : grande texture %ux%u RGBA8 %s (%.1f Mo avec niveaux)", w, h, srgb ? "sRGB" : "linéaire", w * h * 4 * 4.0 / 3.0 / 1048576.0);
     VkFormat fmt = srgb ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM;
     VkFormatProperties fp; vkGetPhysicalDeviceFormatProperties(gpu, fmt, &fp);
     bool canBlit = (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_SRC_BIT) && (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_DST_BIT) &&
@@ -535,6 +562,7 @@ Image VkCtx::essayerImage(uint32_t w, uint32_t h, uint32_t mips, VkFormat fmt, V
 
 // WFS-418 (décision du PO) : comme uploadTexture, par la voie de repli : image vide si l'image ou son tampon de transfert est refusé
 Image VkCtx::essayerUploadTexture(const uint8_t* rgba, uint32_t w, uint32_t h, bool srgb) {
+    if ((uint64_t)w * h >= 1024ull * 1024ull) WFS_LOG("évol : grande texture %ux%u RGBA8 %s (%.1f Mo avec niveaux)", w, h, srgb ? "sRGB" : "linéaire", w * h * 4 * 4.0 / 3.0 / 1048576.0);
     VkFormat fmt = srgb ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM;
     VkFormatProperties fp; vkGetPhysicalDeviceFormatProperties(gpu, fmt, &fp);
     const bool canBlit = (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_SRC_BIT) && (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_DST_BIT) &&

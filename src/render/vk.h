@@ -79,6 +79,9 @@ public:
     Buffer uploadBuffer(const void* data, VkDeviceSize size, VkBufferUsageFlags usage);
     // texture RGBA8 avec mipmaps générés sur le GPU
     Image uploadTexture(const uint8_t* rgba, uint32_t w, uint32_t h, bool srgb);
+    // évol (Basse) : texture de modèle réduite de moitié (moyenne de 2 × 2 texels, en lumière linéaire si srgb) tant que son grand
+    // côté dépasse plafondTexture ; vrai si réduite. Sans plafond (0) : rien. Mémoire et lectures de texture ÷ 4 par réduction.
+    bool plafonnerTexture(std::vector<uint8_t>& rgba, int& w, int& h, bool srgb, uint32_t plafond = 0) const;   // plafond 0 : plafondTexture
     // WFS-134 : repli sans blit ; WFS-418 : repli = vrai : tampon de transfert par essayerBuffer, faux rendu s'il est refusé (image non remplie)
     bool uploadMipsCpu(Image& img, const uint8_t* rgba, uint32_t w, uint32_t h, uint32_t mips, bool repli = false);
     // WFS-149 (RG-01) : texture dont TOUS les niveaux sont fournis (KTX2 : ASTC, ETC2 ou RGBA8), copiés tels quels
@@ -105,6 +108,12 @@ public:
     VkFormat swapFormat = VK_FORMAT_R8G8B8A8_UNORM;
     bool swapSrgb = false;
     VkExtent2D swapExtent{};
+    // évol (Basse du téléphone) : la swapchain peut être plus petite que la fenêtre ; Android l'agrandit à l'affichage
+    // (compositeur matériel, gratuit pour le GPU du jeu). fenetre : taille de la fenêtre dans l'orientation native ;
+    // echelleFenetre : part de la fenêtre donnée à la swapchain (1 : pleine définition), lue par createSwapchain
+    VkExtent2D fenetre{};
+    float echelleFenetre = 1.f;
+    uint32_t plafondTexture = 0;     // évol : côté maximal des textures des modèles (0 : sans plafond) ; Basse : 512 (voiture du joueur : 1024)
     VkSurfaceTransformFlagBitsKHR transform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
     std::vector<VkImage> swapImages;
     std::vector<VkImageView> swapViews;

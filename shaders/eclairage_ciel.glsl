@@ -18,7 +18,8 @@ float bruit(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * 
 float nuages(vec3 d, float couverture) {
     if (couverture <= 0.0 || d.y <= 0.02) return 0.0;
     vec2 p = d.xz / d.y * 0.6; float v = 0.0, a = 0.5;
-    for (int o = 0; o < 4; o++) { v += a * bruit(p); p *= 2.03; a *= 0.5; }
+    const int oct = basseLegere() ? 2 : 4;   // évol (Basse) : 2 octaves (le ciel couvre un tiers de l'écran ; détail fin invisible à 75 %)
+    for (int o = 0; o < 4; o++) { if (o < oct) v += a * bruit(p); else v += a * 0.468; p *= 2.03; a *= 0.5; }   // octaves sautées : leur valeur médiane
     // évol : seuil = quantile (1 − couverture) du bruit (médiane 0,468, ≈ 0,115 par écart type ; z ≈ logit / 1,7) : la part du ciel
     // couverte vaut enfin la couverture de la carte (avant : seuil 1 − couverture, soit 0,75 pour la Ville, que ce bruit ne dépasse
     // presque jamais : ciel uni) ; bord doux et cœur plus dense (cumulus de beau temps)

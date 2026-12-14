@@ -96,7 +96,7 @@ int main() {
     }
     const std::string post = lireFichier(std::string(WFS_SOURCE_DIR) + "/shaders/post.frag");
     verifier(post.find("vec3 sceneNette(vec2 uv)") != std::string::npos, "post.frag : sceneNette");
-    verifier(post.find("agrandie ? sceneNette(uvS) : texture(hdr, uvS).rgb") != std::string::npos, "post.frag : lecture directe à 100 %");
+    verifier(post.find("(agrandie && !rapide) ? sceneNette(uvS) : texture(hdr, uvS).rgb") != std::string::npos, "post.frag : lecture directe à 100 % (évol : bilinéaire en Basse rapide)");
     if (echecs) { std::printf("test_agrandissement_net : %d échec(s)\n", echecs); return 1; }
     std::printf("test_agrandissement_net : OK\n");
     return 0;

@@ -254,6 +254,8 @@ static void chargerJeu(App& app, android_app* a, double tVk) {   // WFS-308 : ch
 static void chargerJeuSuite(App& app, android_app* a) {   // WFS-306 : chargement de la carte (paquet vérifié, sinon carte du code)
     veilleur::debutChargement(); struct Fin { android_app* a; ~Fin() { veilleur::finChargement(a); } } fin{a};   // WFS-284
     cartes_v2::preparerCarte(sauvegarde().map);   // WFS-301 (RG-06) : paquet vérifié de la carte, sinon carte du code
+    // évol : la Basse enregistrée est connue avant le chargement de la carte : ses textures sont plafondées dès le 1er chargement
+    if (sauvegarde().qualityChoisie && sauvegarde().qualiteIndex() == 0) app.vk.plafondTexture = 512;
     if (!app.game.init(app.renderer, sauvegarde().car.c_str(), sauvegarde().map.c_str(), ecrans::Chargement::progression)) { ecrans::chargement().erreur(true); return; }   // WFS-24 : voiture et carte gardées ; WFS-146 : « Quitter »
     ecrans::chargement().fin();
     app.game.allerA(Ecran::Menu);   // WFS-38 : l'application s'ouvre sur le menu après le chargement
@@ -425,7 +427,11 @@ void android_main(android_app* a) {
             if (g_margesNeuves.exchange(false))
                 app.game.setMarges({(float)g_marges[0], (float)g_marges[1], (float)g_marges[2], (float)g_marges[3]});
             if (ecrans::chargement().enErreur()) ecrans::chargement().dessiner();   // WFS-74 : carte non chargée, message rouge
-            else { manette::verifierDeconnexion(); manette::appliquer(app.game); app.game.update(dt); retourSystemeApresImage(app.game); app.game.render(t - app.start); }   // WFS-22 : manette ; WFS-116
+            else {
+                const double tCpu = nowSeconds();   // évol : temps processeur de l'image (mesures en course)
+                manette::verifierDeconnexion(); manette::appliquer(app.game); app.game.update(dt); retourSystemeApresImage(app.game); app.game.render(t - app.start);   // WFS-22 : manette ; WFS-116
+                qualite::cpuImageMs = (float)std::max(0.0, (nowSeconds() - tCpu) * 1000 - app.renderer.attenteSeuleMs());
+            }
             if (app.tFenetre > 0) { WFS_LOG("surface recréée en %d ms", (int)std::lround((nowSeconds() - app.tFenetre) * 1000)); app.tFenetre = 0; }   // WFS-285 (RG-02)
             // WFS-123 (RG-06) : 30 images/s hors course (batterie), 60 en course : attente du reste de la période de l'image
             // (la synchro FIFO tient déjà 60 sur un écran 60 Hz ; l'attente ne sert qu'aux menus et aux écrans plus rapides)

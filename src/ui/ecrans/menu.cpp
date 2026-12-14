@@ -273,7 +273,7 @@ private:
         if (parking_.pret() && !vitrine_.ok && !vitrineEchec_) {
             const auto t0 = std::chrono::steady_clock::now();
             const double mo0 = memoire::gpuMo();
-            if (loadCarModel(r, carById(VITRINE).file, vitrine_)) {
+            if (loadCarModel(r, carById(VITRINE).file, vitrine_, false, true)) {
                 vehicule_skin::poserVitrine(r, vitrine_, VITRINE, "ciel");   // 2e emplacement : la skin du joueur reste posée
                 // maquette 01 : pas de plaque sur la voiture de vitrine ; la plaque de la SF-X est sa propre pièce (matériau n° 9 de
                 // tools/plaques_voitures.mjs), retirée de cette copie seulement (la voiture de course garde ses plaques)

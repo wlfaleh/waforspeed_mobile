@@ -156,7 +156,12 @@ bool chargerPersonnage(Renderer& r, const std::string& chemin, Personnage& out, 
         int w, h, c;
         stbi_uc* px = blobs[t].first ? stbi_load_from_memory(blobs[t].first, (int)blobs[t].second, &w, &h, &c, 4) : nullptr;
         if (!px) { WFS_ERR("%s : texture %d illisible", chemin.c_str(), t); return false; }
-        out.textures[t] = repli ? r.vk().essayerUploadTexture(px, (uint32_t)w, (uint32_t)h, t == 0) : r.vk().uploadTexture(px, (uint32_t)w, (uint32_t)h, t == 0);
+        std::vector<uint8_t> reduite;   // évol : Basse, côté ≤ 512 (copie seulement si le plafond s'applique)
+        if (r.vk().plafondTexture && (uint32_t)std::max(w, h) > r.vk().plafondTexture) {
+            reduite.assign(px, px + (size_t)w * h * 4); r.vk().plafonnerTexture(reduite, w, h, t == 0);
+        }
+        const uint8_t* src = reduite.empty() ? px : reduite.data();
+        out.textures[t] = repli ? r.vk().essayerUploadTexture(src, (uint32_t)w, (uint32_t)h, t == 0) : r.vk().uploadTexture(src, (uint32_t)w, (uint32_t)h, t == 0);
         stbi_image_free(px);
         if (!out.textures[t].view) break;   // WFS-446 (RG-03) : texture refusée (voie de repli)
     }

@@ -91,7 +91,7 @@ void Game::setCar(const char* carId) {
     if (!std::getenv("WFS_FINITION"))   // WFS-491 (accroche) : finition possédée de la voiture du joueur (RG-03 ; bancs : WFS_FINITION)
         r_->finitionJoueur(sauvegarde().actif() ? vehicule_finitions::depuisId(perso::aspectCourse(sauvegarde(), carDef_->id).finition) : 0);
     if (const PeintureDef* e = std::getenv("WFS_PEINTURE2") ? peintureDef(std::getenv("WFS_PEINTURE2")) : nullptr) paint2_ = vehicule_peinture2::code(e->hex);   // WFS-488 : bancs (mesure RC-E18-03)
-    loadCarModel(*r_, std::string(carDef_->file), car_);
+    loadCarModel(*r_, std::string(carDef_->file), car_, false, true);   // évol : vedette (textures gardées en Basse)
     habillerJoueur(false);   // WFS-492 (accroche) : skin possédée de cette voiture (une seule texture d'habillage en mémoire)
     plaque_joueur::voiturePreparee(*r_, carDef_->id);   // WFS-483 (accroche) : porte-plaques et texte, avant la course
     player_.reset(*carDef_);

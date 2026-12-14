@@ -185,6 +185,12 @@ struct Cadence {
         return ips != avant;
     }
 };
+// évol : petit tableau des mesures en course (src/ui/mesures_course.cpp), réglage « Mesures en course » d'Affichage ; affiché
+// par défaut dans l'APK de evol (l'utilisateur envoie une capture en pleine course qui dit ce qui coûte)
+inline bool mesuresAffichees = true;
+// évol : temps processeur de la dernière image (mise à jour + rendu des systèmes + enregistrement Vulkan, sans l'attente du GPU ni
+// de l'écran), écrit par la boucle android_main ; −1 : inconnu (banc PC)
+inline float cpuImageMs = -1.f;
 inline int cadenceCourse = 60;   // plafond des images/s en course (chauffe::plafondIps)
 inline bool cadenceAuto = false;  // WFS-262 : passage automatique à 30 permis (faux tant que l'utilisateur n'a pas dit oui)
 

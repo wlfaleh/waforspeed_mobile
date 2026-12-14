@@ -190,3 +190,41 @@
   le gain réel du téléphone (pixels) n'est pas mesurable ici, à confirmer sur l'APK. Tests CPU : 168 OK (test_agrandissement_net : signature de sceneNette gardée). Captures regardées : pelouse texturée,
   nuages, arbres lointains en LOD.
 - **Limites** : la grille du parc n'est plus dessinée dans les blocs en LOD (60–150 m) en Basse ; pas d'essai sur téléphone.
+
+### 2026-12-14 10:22:42 — Basse du téléphone refaite + mesures en course (retour : « Toujours catastrophique ») (agent evol)
+- **Constat** : APK du run 1172 jugé « catastrophique » (S21 FE, Basse, Ville de jour : médiane 26,6 ms, 95 % 35,1 ms, 7 images
+  > 50 ms en 20 s, post 5,2 ms, 954 Mo). Le banc PC (lavapipe) est limité par les sommets, le téléphone par les pixels, la bande
+  passante et la chaleur : on change d'approche (pixels et octets d'abord) et on fait mesurer le vrai téléphone EN COURSE.
+- **Mesures en course** (`src/ui/mesures_course.cpp`, réglage Affichage → « Mesures en course : Affichées / Cachées », affichées
+  par défaut dans cet APK, clé `mesures` de reglages.txt) : img/s, durée d'image, temps CPU (android_main : mise à jour + rendu
+  sans l'attente du GPU), attente du GPU, cadence ; GPU par passe (horodatages Vulkan : 6e horodatage = fin de la scène, d'où
+  ombre · reflet · scène · bloom · finale+UI · total) ; écran / fenêtre / part de la scène / MSAA / format / qualité / chauffe ;
+  appels, triangles, mémoire GPU (textures, maillages, cibles, puis détail par format) ; 20 s (médiane, 95 %, 99 %, > 33, > 50) ;
+  dernier à-coup > 50 ms avec ce qui a été créé pendant l'image (maillages, matériaux, pipelines, Mo envoyés) ; appareil et pilote.
+- **Basse du téléphone (tout le reste inchangé ; `WFS_EVOL_BASSE_COMPLETE=1` = Basse d'avant)** :
+  1. Swapchain à 75 % de la fenêtre (1800 × 810 sur le S21 FE), agrandie par Android à l'affichage (compositeur, hors GPU du jeu) ;
+     scène à 100 % de la swapchain : la passe finale et l'interface passent de 2,6 à 1,46 Mpx (−44 %) et la lecture de la scène
+     passe de 9 lectures (bicubique) à 1. `vk.cpp` : `fenetre` (taille de la fenêtre) séparée de `swapExtent` ; `surfaceChanged`
+     compare la fenêtre ; un « sous-optimal » seul ne recrée plus la swapchain (sinon boucle).
+  2. Couleur de la scène en R11G11B10F (4 octets au lieu de 8) : moitié moins de mémoire de tuile, de résolution MSAA et de lecture
+     par la passe finale (repli RGBA16F si le GPU ne le permet pas). MSAA ×2 gardé (feuillage anticrénelé par alpha-to-coverage) :
+     avec ce format, la mémoire de tuile est celle d'un RGBA16F ×1.
+  3. Passe finale rapide de jour : tramage par bruit entrelacé (plus de 2 sinus par pixel), agrandissement bilinéaire si la
+     résolution dynamique réduit encore la scène.
+  4. Cadence : en Basse, passage automatique à 30 img/s régulières (grille fixe d'android_main) quand 95 % des images dépassent
+     20 ms pendant 6 s, retour à 60 quand le GPU a de la marge (< 11 ms pendant 10 s) : plus d'oscillation 30 / 40 / 60.
+  5. Mémoire : textures des modèles plafonnées en Basse (512 ; voiture du joueur, garage, vitrine : 1024), KTX2 : niveaux trop
+     grands sautés. Banc : textures 564 → 287 Mo, mémoire GPU 948 → 671 Mo (maillages 354 Mo inchangés).
+  6. Nuages : 2 octaves de bruit au lieu de 4 en Basse.
+- **Vérifié** (banc PC lavapipe, Ville de jour, Mimosas, Basse 60 %, 1200 × 540, 20 images, mesures affichées par `WFS_MESURES=1`) :
+  avant (Basse complète d'avant) GPU 208 ms (scène 203, bloom 2,7, finale+UI 26,5) → après 127,6 ms (scène 125, bloom 0,1,
+  finale+UI 6,5) ; la baisse de la scène vient surtout des textures plus petites (lavapipe lit les textures sur le processeur).
+  La swapchain réduite ne se voit pas au banc (rendu hors écran) : son gain sur le téléphone est estimé, pas mesuré.
+  Captures `qa/evol/basse-telephone/ville-jour-basse-avant.png` / `-apres.png` (image très proche ; tableau des mesures en haut
+  à gauche). Tests CPU (test_reglages_onglets : 8 lignes dans Affichage ; test_agrandissement_net : condition de la Basse rapide).
+- **Ce qui devrait gagner sur le téléphone, honnêtement** : passe finale + interface ≈ 5,2 → 1,5 à 2 ms (moins de pixels, 1 lecture,
+  pas de sinus) ; scène : moins d'octets par pixel (format, textures) : gain de quelques ms, non chiffrable ici ; cadence : 30 img/s
+  régulières au lieu d'à-coups si 60 n'est pas tenu. Les à-coups > 50 ms ne sont pas encore expliqués : la ligne « à-coups »
+  du tableau dira à la prochaine capture s'ils viennent du CPU (créations) ou du GPU.
+- **Limites** : rien d'essayé sur un vrai GPU mobile ; l'interface est rendue à 75 % puis agrandie (texte un peu moins fin) ;
+  textures des voitures du trafic à 512 en Basse.

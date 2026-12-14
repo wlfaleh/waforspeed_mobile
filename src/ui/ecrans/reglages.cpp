@@ -89,6 +89,7 @@ const Ligne LIGNES[N_LIGNES] = {
     {"reglages.regard", 3, {"reglages.regard.bas", "reglages.regard.normal", "reglages.regard.haut"}},   // WFS-235 RG-03 : regardCockpit (camera_vue.h), clé regard
     {"reglages.fantome", 2, {"reglages.fantome.affiche", "reglages.fantome.cache", nullptr}},   // WFS-318 RG-01 : fantome::affiche (fantome.h), clé fantome
     {"reglages.langue", 3, {"reglages.langue.auto", "reglages.langue.fr", "reglages.langue.en"}},   // WFS-504 RG-02 : ui::langue::choisir, clé langue
+    {"reglages.mesures", 2, {"reglages.mesures.oui", "reglages.mesures.non", nullptr}},   // évol : qualite::mesuresAffichees, clé mesures
 };
 // lignes et onglets : reglages_onglets.h (WFS-291, WFS-318, testé par tests/test_reglages_onglets.cpp)
 
@@ -234,6 +235,7 @@ bool lire() {
         if (!std::strcmp(cle, "mouvements")) reglagesRessenti().reduireMouvements = v != 0;   // WFS-80 (RG-02)
         else if (!std::strcmp(cle, "ultra")) qualite::ultraChoisi = v != 0;   // WFS-150 : Ultra (absent de la sauvegarde commune)
         else if (!std::strcmp(cle, "regard")) choisirRegard((RegardCockpit)std::clamp(v, 0, 2));   // WFS-235 (RG-03), comme « mouvements »
+        else if (!std::strcmp(cle, "mesures")) qualite::mesuresAffichees = v != 0;   // évol : affichées par défaut (absente)
         else if (!std::strcmp(cle, "fantome")) fantome::affiche() = v != 0;   // WFS-318 (RG-01) : Affiché par défaut
         else if (!std::strcmp(cle, "langue")) { if (!commune) ui::langue::choisir((ui::langue::Choix)std::clamp(v, 0, 2)); }   // WFS-504 (RG-04) : banc sans sauvegarde commune
         else if (!std::strcmp(cle, "onglet")) g_onglet = v >= 0 && v < N_ONGLETS ? v : O_AFFICHAGE;   // WFS-291 (RG-03) : inconnu → Affichage
@@ -270,6 +272,7 @@ void ecrire() {
     std::fprintf(fp, "camera=%d\nqualite=%d\nson=%d\nmusique=%d\ngaucher=%d\nvibrations=%d\nmouvements=%d\n", R.camera, R.qualite, (int)R.son,
                  (int)R.musique, (int)R.gaucher, (int)R.vibrations, (int)reglagesRessenti().reduireMouvements);
     std::fprintf(fp, "boutons=%d\ngyro=%d\ngyrozone=%d\nultra=%d\nregard=%d\n", (int)grandsBoutons(), reglagesGyro().niveau, reglagesGyro().zone, (int)qualite::ultraChoisi, (int)regardCockpit());   // WFS-108 ; WFS-150 ; WFS-235
+    std::fprintf(fp, "mesures=%d\n", (int)qualite::mesuresAffichees);   // évol
     std::fprintf(fp, "onglet=%d\nfantome=%d\nlangue=%d\n", g_onglet, (int)fantome::affiche(), (int)ui::langue::choix());   // WFS-504 : langue   // WFS-318 : fantome   // WFS-291 (RG-03) : pas un réglage, la place où on en était
     std::fclose(fp);
 }
@@ -285,6 +288,7 @@ void appliquerQualite(Renderer& r) {
     r.bloomForce = q == QUALITE_BASSE ? 0.f : 1.f;   // WFS-15 : bloom en Moyenne et Haute
     r.qualiteBasse = q == QUALITE_BASSE;               // WFS-82 : petits objets coupés à 150 m
     r.niveauOmbres = qualite::niveauAffiche(q);         // WFS-227 (accroche) : nombre de cascades d'ombre
+    r.vk().plafondTexture = q == QUALITE_BASSE ? 512u : 0u;   // évol : textures des modèles chargés ensuite plafonnées en Basse (512, voiture du joueur 1024)
     r.resize();
     WFS_LOG("réglages : qualité %s (scène à %.0f %%, ombres %s)", LIGNES[L_QUALITE].choix[q], r.vk().renderScale * 100,
             r.forceNoShadows ? "coupées" : "actives");
@@ -306,6 +310,7 @@ int valeur(int ligne) {
     case L_REGARD: return (int)regardCockpit();   // WFS-235
     case L_FANTOME: return fantome::affiche() ? 0 : 1;   // WFS-318
     case L_LANGUE: return (int)ui::langue::choix();   // WFS-504
+    case L_MESURES: return qualite::mesuresAffichees ? 0 : 1;   // évol
     default: return R.vibrations ? 0 : 1;
     }
 }
@@ -393,6 +398,7 @@ public:
             else if (l == L_REGARD) choisirRegard((RegardCockpit)c);   // WFS-235 (RG-03) : appliqué à l'image suivante
             else if (l == L_FANTOME) fantome::affiche() = c == 0;   // WFS-318 (RG-01, RG-02) : appliqué à l'image suivante
             else if (l == L_LANGUE) ui::langue::choisir((ui::langue::Choix)c);   // WFS-504 (RG-03) : l'image suivante est dans la langue choisie
+            else if (l == L_MESURES) qualite::mesuresAffichees = c == 0;   // évol : mesures en course (image suivante)
             else reglagesRessenti().reduireMouvements = c == 1;   // WFS-80 (RG-02) : clé mouvements
             WFS_LOG("réglages : %s = %s", LIGNES[l].libelle, LIGNES[l].choix[c]);
             ecrire();

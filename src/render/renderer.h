@@ -259,15 +259,18 @@ public:
     bool sceneFigee() const { return (figer_ || flouPret_) && sceneValide_; }   // WFS-548 : fond flouté calculé une fois, puis relu
     float flouFond = 0.f;   // WFS-548 (RG-02, accroche E23) : fond flouté demandé pour l'image suivante (verre::fondFloute), remis à 0 à chaque image
     const ChronoImage& chronoImage() const { return chronoPrec_; }
+    double attenteSeuleMs() const { return attenteSeuleMs_; }
+    VkFormat formatScene() const { return formatScene_; }   // évol : format de la couleur de la scène   // évol : attente du GPU (fence) + acquisition de l'image, dernière image
+    double attenteFenceMs() const { return attenteFenceMs_; }
     // WFS-246 (levier 3) : temps GPU de l'image 3D (ombres → fin de la scène, horodatages), lissé ; −1 sans horodatages
     double gpuImageMs() const { return gpuImageMs_; }
     // WFS-246 (RG-06) : temps GPU de chaque passe (ms, lissé) ; mesuree = faux sans horodatages
-    static constexpr uint32_t HORODATAGES = 5;   // WFS-246 (RG-06) : horodatages par image (ombre, reflet, scène, fin de scène, fin de la passe finale)
+    static constexpr uint32_t HORODATAGES = 6;   // WFS-246 (RG-06) : horodatages par image (ombre, reflet, scène, fin de scène + bloom, fin de la passe finale ; évol : 6e = fin de la scène seule)
     // WFS-348 (RG-01) : banc seulement (WFS_STATS_PIPELINE=1) : compteurs de la passe de scène de l'image lue en dernier ; valide = mesurée
     struct StatsScene { uint64_t sommets = 0, triangles = 0, pixels = 0; bool valide = false; };
     const StatsScene& statsScene() const { return stats_; }
     int projecteursImage() const { return projecteurs_; }   // WFS-348 : projecteurs envoyés aux shaders à cette image (banc)
-    struct GpuPasses { double ombre = 0, reflet = 0, scene = 0, post = 0; bool mesuree = false; };
+    struct GpuPasses { double ombre = 0, reflet = 0, scene = 0, post = 0; bool mesuree = false; double sceneSeule = 0, bloom = 0, total = 0, dernierTotal = 0; };   // évol : scène seule, bloom + halo, total lissé et dernier
     const GpuPasses& gpuPasses() const { return gpuPasses_; }
     // WFS-420 (RG-03) : banc du téléphone : somme des temps GPU BRUTS (non lissés) de chaque passe et de l'image entière (horodatages
     // 0 → 4), depuis la dernière remise à zéro par le banc ; une passe hors bornes (horodatage absurde) n'est pas comptée, le total si
@@ -350,6 +353,7 @@ private:
     float echelleDyn_ = 1.f;     // WFS-246 : part de la capacité lue par la passe finale
     VkRenderPass scenePass_ = VK_NULL_HANDLE, finalPass_ = VK_NULL_HANDLE;
     Image msaaColor_, depth_, hdr_;   // WFS-425 : msaaColor_ = couleur temporaire de la scène, aussi en ×1 (copiée dans hdr_)
+    VkFormat formatScene_ = VK_FORMAT_R16G16B16A16_SFLOAT;   // évol : R11G11B10F en Basse (appliquerNettete)
     passe_scene::Copie copieX1_;   // WFS-425 : sous-passe de copie de la scène ×1
     VkFramebuffer sceneFb_ = VK_NULL_HANDLE;
     std::vector<VkFramebuffer> finalFbs_;
@@ -429,6 +433,7 @@ private:
     VkQueryPool statsPool_ = VK_NULL_HANDLE; bool statsEcrit_[2] = {false, false}; StatsScene stats_;   // WFS-348 (RG-01) : banc seulement
     bool tsWritten_[2] = {false, false};
     double gpuImageMs_ = -1;   // WFS-246
+    double attenteSeuleMs_ = 0, attenteFenceMs_ = 0;   // évol
     GpuPasses gpuPasses_;      // WFS-246 (RG-06)
     uint32_t materiauxPrec_ = 0; std::vector<const Material*> materiauxTmp_;   // WFS-420
     uint32_t recreations_ = 0;  // WFS-246 (RG-07)
