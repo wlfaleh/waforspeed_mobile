@@ -12,10 +12,10 @@ Exemple : `### 2026-11-03 19:43:10 — WFS-58 construit, essai simulateur lancé
 
 
 
-### 2026-12-14 18:58:24 — Archives automatiques (robot archives)
-- Journal : 2 entrée(s) de plus de 2 jours déplacée(s) vers `journal/archive/` (2026-12-12).
-- TACHES.md : 0 ligne(s) de ticket terminé, annulé ou abandonné déplacée(s) vers `archive/taches-terminees.md`.
-
 ### 2026-12-15 22:56:14 — Archives automatiques (robot archives)
 - Journal : 1 entrée(s) de plus de 2 jours déplacée(s) vers `journal/archive/` (2026-12-13).
+- TACHES.md : 0 ligne(s) de ticket terminé, annulé ou abandonné déplacée(s) vers `archive/taches-terminees.md`.
+
+### 2026-12-16 14:12:30 — Archives automatiques (robot archives)
+- Journal : 1 entrée(s) de plus de 2 jours déplacée(s) vers `journal/archive/` (2026-12-14).
 - TACHES.md : 0 ligne(s) de ticket terminé, annulé ou abandonné déplacée(s) vers `archive/taches-terminees.md`.
