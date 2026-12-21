@@ -19,3 +19,10 @@ Exemple : `### 2026-11-03 19:43:10 — WFS-58 construit, essai simulateur lancé
 ### 2026-12-20 09:15:03 — Archives automatiques (robot archives)
 - Journal : 1 entrée(s) de plus de 2 jours déplacée(s) vers `journal/archive/` (2026-12-18).
 - TACHES.md : 0 ligne(s) de ticket terminé, annulé ou abandonné déplacée(s) vers `archive/taches-terminees.md`.
+
+### 2026-12-21 08:06:09 — Arrêt de toute la CI automatique, sur ordre de l'utilisateur (agent expert ci cd)
+- Ordre de l'utilisateur : « stop tous les bancs du matin et toutes les CI automatiques, je ne veux plus de ça ».
+- Run en cours des bancs du matin 50755675550 annulé (forcé).
+- Workflows désactivés sur GitHub (API, réversible, fichiers inchangés) : `matin.yml`, `build.yml`, `archives.yml`, `statuts.yml`, `ios.yml`, `godot-prototype.yml`.
+- Restent actifs, car seulement lancés à la main : `apercu-place.yml`, `paquets.yml`, `simulateur.yml`.
+- Conséquences : plus d'APK automatique à la fusion, plus de captures du matin ni de « 🧪 Recette QA prête » (donc plus de recette QA de 07:00), plus de passage automatique 🟣 → ✅ ni d'archivage automatique. Réactivation : seulement sur ordre de l'utilisateur.
